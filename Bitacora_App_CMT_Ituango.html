@@ -714,13 +714,23 @@
     <h2>Análisis</h2>
     <button class="reset-link proj-btn-all" type="button" data-project="analisis-wrap" title="Mostrar todas las gráficas en pantalla completa (para proyectar). Esc para salir.">⛶ Proyectar gráficas</button>
   </div>
+  <div class="filter-bar analisis-filter-bar" style="margin-bottom:12px;">
+    <div class="filter-group"><span class="fg-label">Desde</span><select id="an-f-year-from"></select></div>
+    <div class="filter-group"><span class="fg-label">Hasta</span><select id="an-f-year-to"></select></div>
+    <div class="filter-group"><span class="fg-label">Componente</span><select id="an-f-componente"><option value="">Todos</option></select></div>
+    <div class="filter-group"><span class="fg-label">Frente</span><select id="an-f-frente"><option value="">Todos</option></select></div>
+    <div class="filter-group"><span class="fg-label">Tipo de obra</span><select id="an-f-tipo-obra"><option value="">Todas</option></select></div>
+    <div class="filter-group"><span class="fg-label">Estado</span><select id="an-f-estado"><option value="">Todos</option></select></div>
+    <span class="count-pill" id="an-f-count"></span>
+    <button class="reset-link push" id="an-f-reset" type="button">Limpiar filtros</button>
+  </div>
   <div id="analisis-wrap" class="proj-target">
   <div class="proj-title">Análisis · Bitácora CMT Ituango</div>
   <div class="grid-secondary grid-analisis">
     <div class="panel span-half">
       <button class="proj-btn" type="button" data-project-panel title="Ver esta gráfica sola en pantalla completa (para proyectar). Esc para salir.">⛶</button>
       <h3>Eventos por año y componente</h3>
-      <div class="panel-sub">2012 – 2023 · apilado por componente responsable</div>
+      <div class="panel-sub" id="chart-timeline-sub">Apilado por componente responsable</div>
       <svg id="chart-timeline" width="100%" viewBox="0 0 1120 340" preserveAspectRatio="xMidYMid meet" style="margin-top:14px;"></svg>
       <div class="legend" id="legend-componente"></div>
     </div>
@@ -1775,19 +1785,75 @@ window.addEventListener('unhandledrejection', function(e){
     document.getElementById('manual-count-pill').textContent = manualCount ? `${manualCount} evento${manualCount===1?'':'s'} manual${manualCount===1?'':'es'} sin exportar` : '';
 
     await renderHitosFiltered(records);
-    drawTimeline(records);
-
-    const legendEl = document.getElementById('legend-componente');
-    legendEl.innerHTML = COMPONENTE_ORDER.filter(c=>compCounts[c]).map(c => `
-      <div class="legend-item"><span class="legend-swatch" style="background:${tok(COMPONENTE_SLOT[c])}"></span>${cap(c)} · ${compCounts[c]}</div>
-    `).join('');
-
-    drawDonutEstado(countBy(records,'ESTADO'));
-    drawRanking('rank-tipo-obra', countBy(records,'TIPO_OBRA'), '#009653', 3);
-    drawRanking('rank-frente', countBy(records,'FRENTE'), '#b45309', 8);
-    drawRanking('rank-tipo-evento', countBy(records,'TIPO_EVENTO'), '#0d9488', 8);
+    setupAnalisisFilter(records);
 
     setupFilters(records);
+  }
+
+  // ============ seccion Analisis: graficas + su propio filtro ============
+  // Recibe los eventos que deja el filtro general y les aplica el filtro de la seccion.
+  function drawAnalisis(recs){
+    const yrsRange = [...new Set(recs.map(r => +String(r.FECHA||'').slice(0,4)).filter(Boolean))].sort((a,b)=>a-b);
+    const yrsAll = yrsRange.length ? Array.from({length: yrsRange[yrsRange.length-1]-yrsRange[0]+1}, (_,k) => yrsRange[0]+k) : null;
+    drawTimeline(recs, yrsAll);
+    const compCounts = countBy(recs, 'COMPONENTE');
+    document.getElementById('legend-componente').innerHTML = COMPONENTE_ORDER.filter(c=>compCounts[c]).map(c => `
+      <div class="legend-item"><span class="legend-swatch" style="background:${tok(COMPONENTE_SLOT[c])}"></span>${cap(c)} · ${compCounts[c]}</div>
+    `).join('');
+    const ys = recs.map(r => String(r.FECHA||'').slice(0,4)).filter(Boolean).sort();
+    document.getElementById('chart-timeline-sub').textContent = ys.length
+      ? `${ys[0]} – ${ys[ys.length-1]} · apilado por componente responsable`
+      : 'Sin eventos con este filtro';
+    drawDonutEstado(countBy(recs,'ESTADO'));
+    drawRanking('rank-tipo-obra', countBy(recs,'TIPO_OBRA'), '#009653', 3);
+    drawRanking('rank-frente', countBy(recs,'FRENTE'), '#b45309', 8);
+    drawRanking('rank-tipo-evento', countBy(recs,'TIPO_EVENTO'), '#0d9488', 8);
+  }
+  function setupAnalisisFilter(records){
+    const ys = computeYears(records);
+    const st = { yFrom: ys[0], yTo: ys[ys.length-1], componente:'', frente:'', tipoObra:'', estado:'' };
+    const yearSel = (id, v) => { const sel = freshEl(id); sel.innerHTML = ys.map(y => `<option value="${y}">${y}</option>`).join(''); sel.value = v; return sel; };
+    const fill = (id, field, allLabel) => {
+      const sel = freshEl(id);
+      const vals = [...new Set(records.map(r => r[field]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'es'));
+      sel.innerHTML = `<option value="">${allLabel}</option>` + vals.map(v => `<option value="${escapeAttr(v)}">${cap(v)}</option>`).join('');
+      return sel;
+    };
+    const selFrom = yearSel('an-f-year-from', st.yFrom);
+    const selTo = yearSel('an-f-year-to', st.yTo);
+    const selComp = fill('an-f-componente', 'COMPONENTE', 'Todos');
+    const selFrente = fill('an-f-frente', 'FRENTE', 'Todos');
+    const selObra = fill('an-f-tipo-obra', 'TIPO_OBRA', 'Todas');
+    const selEstado = fill('an-f-estado', 'ESTADO', 'Todos');
+    const btnReset = freshEl('an-f-reset');
+    const countEl = document.getElementById('an-f-count');
+
+    const apply = () => {
+      const recs = records.filter(r => {
+        const y = +String(r.FECHA||'').slice(0,4);
+        if (y < st.yFrom || y > st.yTo) return false;
+        if (st.componente && r.COMPONENTE !== st.componente) return false;
+        if (st.frente && r.FRENTE !== st.frente) return false;
+        if (st.tipoObra && r.TIPO_OBRA !== st.tipoObra) return false;
+        if (st.estado && r.ESTADO !== st.estado) return false;
+        return true;
+      });
+      countEl.textContent = recs.length === records.length ? `${records.length} eventos` : `${recs.length} de ${records.length} eventos`;
+      drawAnalisis(recs);
+    };
+    selFrom.addEventListener('change', () => { st.yFrom = +selFrom.value; if (st.yTo < st.yFrom){ st.yTo = st.yFrom; selTo.value = st.yTo; } apply(); });
+    selTo.addEventListener('change', () => { st.yTo = +selTo.value; if (st.yFrom > st.yTo){ st.yFrom = st.yTo; selFrom.value = st.yFrom; } apply(); });
+    selComp.addEventListener('change', () => { st.componente = selComp.value; apply(); });
+    selFrente.addEventListener('change', () => { st.frente = selFrente.value; apply(); });
+    selObra.addEventListener('change', () => { st.tipoObra = selObra.value; apply(); });
+    selEstado.addEventListener('change', () => { st.estado = selEstado.value; apply(); });
+    btnReset.addEventListener('click', () => {
+      Object.assign(st, { yFrom: ys[0], yTo: ys[ys.length-1], componente:'', frente:'', tipoObra:'', estado:'' });
+      selFrom.value = st.yFrom; selTo.value = st.yTo;
+      [selComp, selFrente, selObra, selEstado].forEach(sel => sel.value = '');
+      apply();
+    });
+    apply();
   }
 
   // ============ pendientes por revisar (posibles duplicados) ============
@@ -2483,23 +2549,24 @@ window.addEventListener('unhandledrejection', function(e){
   function cssSafe(s){ return String(s).replace(/[^a-zA-Z0-9_-]/g, '_'); }
 
   // ============ timeline chart ============
-  function drawTimeline(records){
+  function drawTimeline(records, yearsOpt){
+    const YRS = (yearsOpt && yearsOpt.length) ? yearsOpt : YEARS;
     const svg = document.getElementById('chart-timeline');
     const W = 1120, H = 340;
     const marginL = 40, marginR = 10, marginT = 14, marginB = 34;
     const plotW = W - marginL - marginR, plotH = H - marginT - marginB;
-    const n = YEARS.length, gap = 10;
+    const n = YRS.length, gap = 10;
     const barW = (plotW - gap*(n-1)) / n;
 
     const byYear = {};
-    YEARS.forEach(y => byYear[y] = {});
+    YRS.forEach(y => byYear[y] = {});
     records.forEach(r => {
       const y = +String(r.FECHA).slice(0,4);
       if (!byYear[y]) return;
       const c = r.COMPONENTE || 'OTRO';
       byYear[y][c] = (byYear[y][c]||0) + 1;
     });
-    const totals = YEARS.map(y => Object.values(byYear[y]).reduce((a,b)=>a+b,0));
+    const totals = YRS.map(y => Object.values(byYear[y]).reduce((a,b)=>a+b,0));
     const maxTotal = Math.max(...totals, 1);
     const step = [10,20,25,50,100,200].find(s => Math.ceil(maxTotal/s) <= 5) || 200;
     const niceMax = Math.ceil(maxTotal/step)*step;
@@ -2512,7 +2579,7 @@ window.addEventListener('unhandledrejection', function(e){
     }
     parts.push(`<line class="axis-line" x1="${marginL}" y1="${marginT+plotH}" x2="${W-marginR}" y2="${marginT+plotH}"></line>`);
 
-    YEARS.forEach((y, i) => {
+    YRS.forEach((y, i) => {
       const x = marginL + i*(barW+gap);
       const yearData = byYear[y];
       let cursorY = marginT + plotH;
@@ -2895,7 +2962,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796153723';
+  const APP_BUILD = '1796154102';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
