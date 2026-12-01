@@ -293,7 +293,8 @@
   .ztl-half{ position:absolute; left:0; right:0; display:flex; flex-direction:column; align-items:stretch; height:var(--ztl-half,430px); overflow:visible; pointer-events:none; }
   .ztl-top{ top:0; justify-content:flex-end; }
   .ztl-bottom{ bottom:0; justify-content:flex-start; }
-  .ztl-stem{ width:4px; height:50px; flex:none; background:var(--accent); border-radius:2px; margin:0 auto; }
+  .ztl-stem{ width:4px; height:50px; flex:none; background:transparent; margin:0 auto; }
+  .ztl-fan-svg line.ztl-stem-line{ stroke-width:4; stroke-linecap:round; opacity:1; }
   .ztl-dot-year{
     position:absolute; top:var(--ztl-half,430px); left:50%; width:72px; height:72px; border-radius:50%; z-index:2;
     display:flex; align-items:center; justify-content:center;
@@ -309,6 +310,7 @@
   .ztl-top .ztl-ycontent{ margin-bottom:9px; }
   .ztl-bottom .ztl-ycontent{ margin-top:9px; }
   .ztl-yevents{ display:flex; flex-direction:column; gap:10px; }
+  .ztl-yevent.ztl-v2{ align-self:center; }
   .ztl-yevent{
     display:flex; align-items:center; gap:10px; position:relative; z-index:1;
     background:var(--surface-2); border:var(--box-border); border-radius:10px; padding:5px 8px 5px 5px;
@@ -389,13 +391,16 @@
   .ztl-year-big{ font-family:"IBM Plex Sans Condensed"; font-size:30px; font-weight:700; color:var(--accent); line-height:1; }
   /* Descripcion resumida: hasta 3 lineas y "…" si es mas larga. El texto completo se ve al
      hacer clic sobre la descripcion (ventana ampliada) o con la lupa 🔍. */
-  .ztl-yevent-desc-lg{ font-size:11px; font-weight:500; color:var(--ink); line-height:1.35; max-width:var(--card-w,210px); cursor:zoom-in;
-    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; }
+  .ztl-yevent-desc-lg{ font-size:11px; font-weight:500; color:var(--ink); line-height:1.35; max-width:var(--card-w,210px); cursor:zoom-in; display:block; }
   
   .ztl-yevent-text{ flex:1; min-width:0; }
   .ztl-yevent-date{ display:block; font-family:"IBM Plex Sans Condensed"; font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.03em; }
-  .ztl-yevent-desc{ font-size:10.5px; line-height:1.35; color:var(--ink); cursor:zoom-in;
-    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; }
+  .ztl-yevent-desc{ font-size:10.5px; line-height:1.35; color:var(--ink); cursor:zoom-in; display:block; }
+  /* La tarjeta muestra solo los primeros 80 caracteres de la descripcion; Ctrl+clic
+     muestra el texto completo, y la lupa / clic en el texto abre la ventana ampliada. */
+  .ztl-draggable .d-full{ display:none; }
+  .ztl-draggable.ztl-show-desc .d-full{ display:inline; }
+  .ztl-draggable.ztl-show-desc .d-short{ display:none; }
   .ztl-actions{ display:flex; gap:6px; flex:none; align-items:center; transition:opacity .15s ease; padding-top:2px; }
   .ztl-actions .ztl-action-btn:not(.ztl-power){ opacity:.3; transition:opacity .15s ease; }
   .ztl-draggable:hover .ztl-actions .ztl-action-btn{ opacity:1; }
@@ -622,6 +627,7 @@
     <div class="note" id="hitos-note"></div>
     <button class="reset-link" id="btn-hitos-autofit" type="button" title="Vuelve el recuadro al tamaño que se ajusta justo al contenido actual (por si quedó un tamaño guardado de antes)">⤢ Ajustar tamaño automático</button>
     <button class="reset-link" id="btn-hitos-zoom75" type="button" title="Pone el mismo tamaño (75%) a todas las tarjetas, para que queden parejas sin espacios sueltos">🔍 Parejar zoom al 75%</button>
+    <button class="reset-link" id="btn-hitos-vertical" type="button" title="Vuelve a poner todas las tarjetas en su lugar inicial: centradas sobre la línea vertical de cada año (conserva el tamaño de cada tarjeta)">↕ Ordenar en vertical</button>
     <button class="reset-link" id="btn-hitos-print" type="button" title="Imprime (o guarda en PDF) la línea de tiempo tal como están acomodadas las tarjetas, ajustada a una hoja horizontal">🖨 Imprimir línea de tiempo</button>
     <button class="reset-link proj-btn-all" type="button" data-project="hitos-resize-wrap" title="Mostrar en pantalla completa (para proyectar). Esc para salir.">⛶ Proyectar línea de tiempo</button>
   </div>
@@ -1886,15 +1892,28 @@ window.addEventListener('unhandledrejection', function(e){
     });
   }
 
+  const CARD_DESC_MAX = 80;
+  function descShortFullHtml(text){
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (t.length <= CARD_DESC_MAX) return `<span class="d-short">${escapeHtml(t)}</span><span class="d-full">${escapeHtml(t)}</span>`;
+    let cut = t.slice(0, CARD_DESC_MAX);
+    const sp = cut.lastIndexOf(' ');
+    if (sp > CARD_DESC_MAX - 20) cut = cut.slice(0, sp);   // no partir la ultima palabra
+    return `<span class="d-short">${escapeHtml(cut.replace(/[\s,.;:]+$/, ''))}…</span><span class="d-full">${escapeHtml(t)}</span>`;
+  }
   function yearEventHtml(h, i, positions){
     // Escalona cada fila a izquierda/derecha alternando, para que las lineas del abanico
     // se separen visualmente en vez de quedar casi paralelas una encima de otra.
-    const step = Math.ceil(i/2) * 22 * (i % 2 === 0 ? 1 : -1);
+    // Tarjetas nuevas (o despues de "Ordenar en vertical"): centradas sobre la linea
+    // vertical del año, una debajo de otra. Las que ya se habian movido con el sistema
+    // anterior (escalonado) conservan esa base para no saltar de lugar.
     const pos = (positions && positions[h._pkey]) || { dx:0, dy:0 };
+    const legacy = !pos.v2 && (pos.dx || pos.dy);
+    const step = legacy ? Math.ceil(i/2) * 22 * (i % 2 === 0 ? 1 : -1) : 0;
     const sizeStyle = pos.size ? `width:${pos.size}px; height:${pos.size}px;` : '';
     const cardStyle = `margin-left:${step}px; --dx:${pos.dx}px; --dy:${pos.dy}px; --scale:${pos.scale||1}; --card-w:${pos.width ? pos.width+'px' : '100%'};`;
     return `
-    <div class="ztl-yevent ztl-draggable${h._hiddenFromTimeline ? ' ztl-hito-off' : ''}${pos.showDesc ? ' ztl-show-desc' : ''}" data-pkey="${escapeAttr(h._pkey)}" style="${cardStyle}">
+    <div class="ztl-yevent ztl-draggable${legacy ? '' : ' ztl-v2'}${h._hiddenFromTimeline ? ' ztl-hito-off' : ''}${pos.showDesc ? ' ztl-show-desc' : ''}" data-pkey="${escapeAttr(h._pkey)}" style="${cardStyle}">
       <div class="ztl-photo ztl-photo-sm empty" id="hito-photo-${cssSafe(h._pkey)}" data-event-id="${escapeAttr(h._pkey)}" data-display-id="${escapeAttr(h.ID)}" data-title="${escapeAttr(h.TIPO_EVENTO||'')}" style="${sizeStyle}">
         <span class="plus">＋</span>
         <span class="ztl-resize-handle" data-pkey="${escapeAttr(h._pkey)}" title="Arrastrar para cambiar el tamaño de la foto"></span>
@@ -1902,7 +1921,7 @@ window.addEventListener('unhandledrejection', function(e){
       <div class="ztl-yevent-text">
         <span class="ztl-yevent-date">${fmtMonthDay(h.FECHA)} · ${cap(h.FRENTE)}</span>
         <span class="ztl-yevent-subfrente">${escapeHtml(cap(h.SUBFRENTE) || '—')}</span>
-        <span class="ztl-yevent-desc" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${escapeHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</span>
+        <span class="ztl-yevent-desc" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${descShortFullHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</span>
       </div>
       <div class="ztl-actions">
         <button class="ztl-action-btn" data-hito-expand-pkey="${escapeAttr(h._pkey)}" type="button" title="Ver foto y texto en grande">🔍</button>
@@ -1935,6 +1954,18 @@ window.addEventListener('unhandledrejection', function(e){
   function drawFanLines(trackEl){
     trackEl.querySelectorAll('.ztl-slot').forEach(slot => {
       const svg = slot.querySelector('.ztl-fan-svg');
+      const single = slot.querySelector('.ztl-ycontent-single');
+      const dot = slot.querySelector('.ztl-dot');
+      if (svg && single && dot){
+        // Año con una sola tarjeta: linea gruesa desde el punto de la linea de tiempo hasta
+        // el borde mas cercano de la tarjeta; se redibuja cada vez que la tarjeta se mueve.
+        const sr = slot.getBoundingClientRect(), dr = dot.getBoundingClientRect(), cr = single.getBoundingClientRect();
+        const x1 = dr.left + dr.width/2 - sr.left, y1 = dr.top + dr.height/2 - sr.top;
+        const cx = Math.min(Math.max(x1 + sr.left, cr.left + 12), cr.right - 12) - sr.left;
+        const cy = (cr.top + cr.height/2 < dr.top ? cr.bottom : cr.top) - sr.top;
+        svg.innerHTML = `<line class="ztl-stem-line" x1="${x1}" y1="${y1}" x2="${cx}" y2="${cy}"></line>`;
+        return;
+      }
       const circle = slot.querySelector('.ztl-dot-year');
       if (!svg || !circle) return;
       const slotRect = slot.getBoundingClientRect();
@@ -2106,7 +2137,9 @@ window.addEventListener('unhandledrejection', function(e){
         if (moved){
           el.dataset.justDragged = '1';
           for (const m of members){
-            await updatePosition(m.el.dataset.pkey, { dx: numProp(m.el,'--dx',0), dy: numProp(m.el,'--dy',0) });
+            const patch = { dx: numProp(m.el,'--dx',0), dy: numProp(m.el,'--dy',0) };
+            if (m.el.classList.contains('ztl-v2')) patch.v2 = true;
+            await updatePosition(m.el.dataset.pkey, patch);
           }
           drawFanLines(trackEl);
         }
@@ -2262,7 +2295,7 @@ window.addEventListener('unhandledrejection', function(e){
           <span class="ztl-resize-handle" data-pkey="${escapeAttr(h._pkey)}" title="Arrastrar para cambiar el tamaño de la foto"></span>
         </div>
         <div class="ztl-year-big">${year}</div>
-        <div class="ztl-yevent-desc-lg" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${escapeHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</div>
+        <div class="ztl-yevent-desc-lg" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${descShortFullHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</div>
         <div class="ztl-sub">${cap(h.FRENTE)}</div>
         <div class="ztl-yevent-subfrente">${escapeHtml(cap(h.SUBFRENTE) || '—')}</div>
         <div class="ztl-actions">
@@ -2279,6 +2312,7 @@ window.addEventListener('unhandledrejection', function(e){
       </div>`;
     return `
     <div class="ztl-slot">
+      <svg class="ztl-fan-svg"></svg>
       <div class="ztl-half ztl-top">${up ? content + '<div class="ztl-stem"></div>' : ''}</div>
       <div class="ztl-dot"></div>
       <div class="ztl-half ztl-bottom">${!up ? '<div class="ztl-stem"></div>' + content : ''}</div>
@@ -2729,7 +2763,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1795812534';
+  const APP_BUILD = '1796151816';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
@@ -3194,6 +3228,19 @@ window.addEventListener('unhandledrejection', function(e){
         const trackEl = document.getElementById('hitos-scroll');
         if (trackEl) computeAndApplyTrackHalfHeight(trackEl);
         autoFitHitosPanelHeight();
+      });
+    }
+    const vertBtn = document.getElementById('btn-hitos-vertical');
+    if (vertBtn){
+      vertBtn.addEventListener('click', async () => {
+        if (!LAST_RECORDS) return;
+        if (!confirm('¿Poner todas las tarjetas en su lugar inicial, sobre la línea vertical de cada año?\n\nSe pierde la posición en que las haya movido (el tamaño de cada tarjeta se conserva).')) return;
+        const hitos = LAST_RECORDS.filter(r => r.EVENTO === 'HITO');
+        for (const h of hitos){
+          await updatePosition(h._pkey, { dx: 0, dy: 0, v2: true });
+        }
+        await loadAndRender(BASE_RECORDS);
+        showToast(`${hitos.length} tarjeta${hitos.length===1?'':'s'} ordenada${hitos.length===1?'':'s'} sobre la línea vertical de su año.`);
       });
     }
     const zoom75Btn = document.getElementById('btn-hitos-zoom75');
