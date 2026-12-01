@@ -445,6 +445,17 @@
   .chips-row{ display:flex; flex-wrap:wrap; gap:8px; }
   .reset-link{ font-size:12.5px; color:var(--accent); background:none; border:none; cursor:pointer; font-family:inherit; padding:4px 2px; }
   .reset-link.push{ margin-left:auto; }
+  /* Filtro general: queda fijo arriba al bajar por la pagina y filtra todas las secciones */
+  .global-filter{ position:sticky; top:0; z-index:50; margin-top:18px; background:var(--surface); border:var(--box-border); border-radius:12px; padding:10px 16px; box-shadow:var(--shadow); }
+  .global-filter.active{ border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), var(--shadow); }
+  .gf-title{ font-family:"IBM Plex Sans Condensed"; font-size:13px; font-weight:700; color:var(--accent); margin-bottom:6px; }
+  .gf-hint{ font-family:"IBM Plex Sans"; font-weight:400; font-size:11px; color:var(--ink-muted); margin-left:6px; }
+  .gf-fields{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+  .gf-fields select{ max-width:170px; }
+  .gf-fields input[type=search]{ width:200px; }
+  .global-filter.active #gf-count{ color:var(--accent); font-weight:700; }
+  .projecting ~ * .global-filter, .projecting .global-filter{ display:none; }
+  @media print{ .global-filter{ display:none !important; } }
   .count-pill{ font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--ink-muted); }
   .btn-primary{ font-family:inherit; font-size:12.5px; font-weight:500; color:var(--accent-ink); background:var(--accent); border:1px solid transparent; border-radius:7px; padding:7px 13px; cursor:pointer; display:flex; align-items:center; gap:6px; }
   .row-del-btn{ background:none; border:1px solid var(--hairline-strong); border-radius:7px; padding:3px 7px; cursor:pointer; color:var(--critical-text); font-size:11px; }
@@ -604,6 +615,22 @@
           <button type="button" class="btn-primary" id="role-pass-enter">Entrar</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="global-filter" id="global-filter">
+    <div class="gf-title">⚲ Filtro general <span class="gf-hint">aplica a toda la aplicación</span></div>
+    <div class="gf-fields">
+      <div class="filter-group"><span class="fg-label">Desde</span><select id="gf-year-from"></select></div>
+      <div class="filter-group"><span class="fg-label">Hasta</span><select id="gf-year-to"></select></div>
+      <div class="filter-group"><span class="fg-label">Componente</span><select id="gf-componente"><option value="">Todos</option></select></div>
+      <div class="filter-group"><span class="fg-label">Frente</span><select id="gf-frente"><option value="">Todos</option></select></div>
+      <div class="filter-group"><span class="fg-label">Subfrente</span><select id="gf-subfrente"><option value="">Todos</option></select></div>
+      <div class="filter-group"><span class="fg-label">Tipo de evento</span><select id="gf-tipo-evento"><option value="">Todos</option></select></div>
+      <div class="filter-group"><span class="fg-label">Estado</span><select id="gf-estado"><option value="">Todos</option></select></div>
+      <div class="filter-group"><input type="search" id="gf-search" placeholder="Buscar en toda la bitácora…"></div>
+      <span class="count-pill" id="gf-count"></span>
+      <button class="reset-link push" id="gf-reset" type="button">Limpiar filtro general</button>
     </div>
   </div>
 
@@ -1593,8 +1620,111 @@ window.addEventListener('unhandledrejection', function(e){
     await migratePhotoKeys(records);
     PHOTO_COUNTS = await idbCountByEvent();
 
+    ALL_VISIBLE_RECORDS = records;
+    setupGlobalFilter(records);
+    await renderAll();
+  }
+
+  // ============ filtro general (toda la aplicacion) ============
+  var ALL_VISIBLE_RECORDS = [];
+  var GF = { yFrom:null, yTo:null, componente:'', frente:'', subfrente:'', tipoEvento:'', estado:'', search:'' };
+  function gfNorm(t){ return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); }
+  function gfActive(){
+    const ys = computeYears(ALL_VISIBLE_RECORDS);
+    return !!(GF.componente || GF.frente || GF.subfrente || GF.tipoEvento || GF.estado || GF.search.trim()
+      || (GF.yFrom && GF.yFrom !== ys[0]) || (GF.yTo && GF.yTo !== ys[ys.length-1]));
+  }
+  function applyGlobalFilter(records){
+    const q = gfNorm(GF.search.trim());
+    return records.filter(r => {
+      const y = +String(r.FECHA||'').slice(0,4);
+      if (GF.yFrom && y < GF.yFrom) return false;
+      if (GF.yTo && y > GF.yTo) return false;
+      if (GF.componente && r.COMPONENTE !== GF.componente) return false;
+      if (GF.frente && r.FRENTE !== GF.frente) return false;
+      if (GF.subfrente && r.SUBFRENTE !== GF.subfrente) return false;
+      if (GF.tipoEvento && r.TIPO_EVENTO !== GF.tipoEvento) return false;
+      if (GF.estado && r.ESTADO !== GF.estado) return false;
+      if (q){
+        const hay = gfNorm([r.ID, r.DESCRIPCION, r.TIPO_EVENTO, r.FRENTE, r.SUBFRENTE, r.COMPONENTE, r.TIPO_OBRA, r.ESTADO, r.ESTACION].join(' '));
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+  // Llena las listas del filtro general con TODOS los eventos (no solo los filtrados) y
+  // conserva lo que ya estaba elegido cuando se recarga la informacion.
+  function setupGlobalFilter(records){
+    const ys = computeYears(records);
+    if (!GF.yFrom || !ys.includes(GF.yFrom)) GF.yFrom = ys[0];
+    if (!GF.yTo || !ys.includes(GF.yTo)) GF.yTo = ys[ys.length-1];
+    const fill = (id, field, value, pool) => {
+      const sel = freshEl(id);
+      const vals = [...new Set((pool || records).map(r => r[field]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'es'));
+      sel.innerHTML = '<option value="">Todos</option>' + vals.map(v => `<option value="${escapeAttr(v)}">${cap(v)}</option>`).join('');
+      sel.value = vals.includes(value) ? value : '';
+      return sel;
+    };
+    const yearSel = (id, value) => {
+      const sel = freshEl(id);
+      sel.innerHTML = ys.map(y => `<option value="${y}">${y}</option>`).join('');
+      sel.value = value;
+      return sel;
+    };
+    const selFrom = yearSel('gf-year-from', GF.yFrom);
+    const selTo = yearSel('gf-year-to', GF.yTo);
+    const selComp = fill('gf-componente', 'COMPONENTE', GF.componente);
+    const selFrente = fill('gf-frente', 'FRENTE', GF.frente);
+    const subPool = () => GF.frente ? records.filter(r => r.FRENTE === GF.frente) : records;
+    let selSub = fill('gf-subfrente', 'SUBFRENTE', GF.subfrente, subPool());
+    const selTipo = fill('gf-tipo-evento', 'TIPO_EVENTO', GF.tipoEvento);
+    const selEstado = fill('gf-estado', 'ESTADO', GF.estado);
+    const inputSearch = freshEl('gf-search');
+    inputSearch.value = GF.search;
+    const btnReset = freshEl('gf-reset');
+
+    const go = () => renderAll();
+    selFrom.addEventListener('change', () => { GF.yFrom = +selFrom.value; if (GF.yTo < GF.yFrom){ GF.yTo = GF.yFrom; selTo.value = GF.yTo; } go(); });
+    selTo.addEventListener('change', () => { GF.yTo = +selTo.value; if (GF.yFrom > GF.yTo){ GF.yFrom = GF.yTo; selFrom.value = GF.yFrom; } go(); });
+    selComp.addEventListener('change', () => { GF.componente = selComp.value; go(); });
+    const bindSub = () => selSub.addEventListener('change', () => { GF.subfrente = selSub.value; go(); });
+    bindSub();
+    selFrente.addEventListener('change', () => {
+      GF.frente = selFrente.value;
+      selSub = fill('gf-subfrente', 'SUBFRENTE', GF.subfrente, subPool());
+      GF.subfrente = selSub.value;
+      bindSub();
+      go();
+    });
+    selTipo.addEventListener('change', () => { GF.tipoEvento = selTipo.value; go(); });
+    selEstado.addEventListener('change', () => { GF.estado = selEstado.value; go(); });
+    let t = null;
+    inputSearch.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { GF.search = inputSearch.value; go(); }, 250); });
+    btnReset.addEventListener('click', () => {
+      Object.assign(GF, { yFrom: ys[0], yTo: ys[ys.length-1], componente:'', frente:'', subfrente:'', tipoEvento:'', estado:'', search:'' });
+      setupGlobalFilter(records);
+      go();
+    });
+  }
+
+  // Dibuja todas las secciones (Resumen, Linea de tiempo, Analisis y Registro) con los
+  // eventos que deja pasar el filtro general. Los filtros propios de cada seccion se
+  // aplican despues, sobre este resultado.
+  async function renderAll(){
+    let records = applyGlobalFilter(ALL_VISIBLE_RECORDS);
+    const active = gfActive();
+    document.getElementById('global-filter').classList.toggle('active', active);
+    document.getElementById('gf-count').textContent = active
+      ? `Mostrando ${records.length} de ${ALL_VISIBLE_RECORDS.length} eventos`
+      : `${ALL_VISIBLE_RECORDS.length} eventos`;
+    if (!records.length){
+      showToast('Ningún evento cumple el filtro general. Se muestra todo; ajuste o limpie el filtro.', 'error');
+      records = ALL_VISIBLE_RECORDS;
+    }
+    YEARS = computeYears(records);
+
     const total = records.length;
-    updateSidebarStatus(total, document.getElementById('source-name').textContent);
+    updateSidebarStatus(ALL_VISIBLE_RECORDS.length, document.getElementById('source-name').textContent);
     const dates = records.map(r => r.FECHA).filter(Boolean).sort();
     const first = dates[0], last = dates[dates.length-1];
     const compCounts = countBy(records, 'COMPONENTE');
@@ -2763,7 +2893,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796151816';
+  const APP_BUILD = '1796153497';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
