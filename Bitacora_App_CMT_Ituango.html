@@ -447,6 +447,8 @@
   .reset-link.push{ margin-left:auto; }
   /* Filtro general: queda fijo arriba al bajar por la pagina y filtra todas las secciones */
   .global-filter{ position:sticky; top:0; z-index:50; margin-top:18px; background:var(--surface); border:var(--box-border); border-radius:12px; padding:10px 16px; box-shadow:var(--shadow); }
+  /* al saltar a una seccion, que su titulo no quede tapado por el filtro general fijo */
+  .section-head, .masthead{ scroll-margin-top:120px; }
   .global-filter.active{ border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent), var(--shadow); }
   .gf-title{ font-family:"IBM Plex Sans Condensed"; font-size:13px; font-weight:700; color:var(--accent); margin-bottom:6px; }
   .gf-hint{ font-family:"IBM Plex Sans"; font-weight:400; font-size:11px; color:var(--ink-muted); margin-left:6px; }
@@ -2893,7 +2895,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796153497';
+  const APP_BUILD = '1796153723';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
