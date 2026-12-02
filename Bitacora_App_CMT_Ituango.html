@@ -2962,7 +2962,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796154102';
+  const APP_BUILD = '1796238740';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
@@ -3170,7 +3170,10 @@ window.addEventListener('unhandledrejection', function(e){
   async function parseBitacoraExcel(file){
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(buf, { type: 'array', cellDates: true });
-    const sheetName = wb.SheetNames.find(n => /base.*dashboard/i.test(n)) || wb.SheetNames.find(n => /hitos.*eventos|bit.cora/i.test(n)) || wb.SheetNames[0];
+    // La UNICA fuente es la hoja "Bitácora Hitos-Eventos" (la que se diligencia a mano).
+    // "Base Dashboard" son formulas que copian esa hoja y pueden quedar con valores viejos
+    // si el Excel no recalculo antes de guardar, asi que solo se usa si no existe la otra.
+    const sheetName = wb.SheetNames.find(n => /hitos.*eventos/i.test(n)) || wb.SheetNames.find(n => /base.*dashboard/i.test(n)) || wb.SheetNames.find(n => /bit.cora/i.test(n)) || wb.SheetNames[0];
     const ws = wb.Sheets[sheetName];
     const rows2d = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
 
