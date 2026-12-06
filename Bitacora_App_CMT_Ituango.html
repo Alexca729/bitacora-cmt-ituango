@@ -395,12 +395,14 @@
   .ztl-year-big{ font-family:"IBM Plex Sans Condensed"; font-size:30px; font-weight:700; color:var(--accent); line-height:1; }
   /* Descripcion resumida: hasta 3 lineas y "…" si es mas larga. El texto completo se ve al
      hacer clic sobre la descripcion (ventana ampliada) o con la lupa 🔍. */
-  .ztl-yevent-desc-lg{ font-size:12px; font-weight:700; color:var(--ink); line-height:1.35; max-width:var(--card-w,210px); cursor:zoom-in; display:block; }
+  .ztl-yevent-desc-lg{ font-size:11px; font-weight:500; color:var(--ink); margin-top:3px; line-height:1.35; max-width:var(--card-w,210px); cursor:zoom-in; display:block; }
   
   .ztl-yevent-text{ flex:1; min-width:0; }
   /* Primero el hito (resaltado); debajo, pequeño: fecha · frente y subfrente. */
-  .ztl-yevent-date{ display:block; margin-top:3px; font-family:"IBM Plex Sans Condensed"; font-size:9px; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:.03em; opacity:.9; }
-  .ztl-yevent-desc{ font-size:11.5px; font-weight:700; line-height:1.3; color:var(--ink); cursor:zoom-in; display:block; }
+  /* Orden de la tarjeta: subfrente resaltado arriba; debajo, pequeño, fecha · frente;
+     luego la descripción resumida. */
+  .ztl-yevent-date{ display:block; margin:1px 0 3px; font-family:"IBM Plex Sans Condensed"; font-size:9px; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:.03em; }
+  .ztl-yevent-desc{ font-size:10.5px; line-height:1.35; color:var(--ink); cursor:zoom-in; display:block; }
   /* La tarjeta muestra solo los primeros 80 caracteres de la descripcion; Ctrl+clic
      muestra el texto completo, y la lupa / clic en el texto abre la ventana ampliada. */
   .ztl-draggable .d-full{ display:none; }
@@ -422,9 +424,9 @@
   /* La tarjeta muestra fecha · frente, el subfrente y la descripcion resumida (3 lineas).
      Ctrl+clic sobre la tarjeta (clase ztl-show-desc) la despliega completa; otro Ctrl+clic
      la vuelve a resumir. */
-  .ztl-yevent-subfrente{ display:block; font-size:9px; line-height:1.3; color:var(--ink-muted); font-weight:500; }
-  .ztl-ycontent-single .ztl-yevent-subfrente{ font-size:9.5px; text-align:center; }
-  .ztl-sub{ font-family:"IBM Plex Sans Condensed"; font-size:9.5px; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:.03em; margin-top:3px; }
+  .ztl-yevent-subfrente{ display:block; font-family:"IBM Plex Sans Condensed"; font-size:13px; line-height:1.2; color:var(--ink); font-weight:700; text-transform:uppercase; letter-spacing:.01em; }
+  .ztl-ycontent-single .ztl-yevent-subfrente{ font-size:14px; text-align:center; margin-top:4px; }
+  .ztl-sub{ font-family:"IBM Plex Sans Condensed"; font-size:9.5px; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:.03em; margin-top:1px; }
   .ztl-draggable.ztl-show-desc .ztl-yevent-desc,
   .ztl-draggable.ztl-show-desc .ztl-yevent-desc-lg{ display:block; -webkit-line-clamp:unset; line-clamp:none; overflow:visible; }
   .ztl-action-btn.ztl-off{ color:var(--warning); }
@@ -2120,9 +2122,9 @@ window.addEventListener('unhandledrejection', function(e){
         <span class="ztl-resize-handle" data-pkey="${escapeAttr(h._pkey)}" title="Arrastrar para cambiar el tamaño de la foto"></span>
       </div>
       <div class="ztl-yevent-text">
-        <span class="ztl-yevent-desc" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${descShortFullHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</span>
-        <span class="ztl-yevent-date">${fmtMonthDay(h.FECHA)} · ${cap(h.FRENTE)}</span>
         <span class="ztl-yevent-subfrente">${escapeHtml(cap(h.SUBFRENTE) || '—')}</span>
+        <span class="ztl-yevent-date">${fmtMonthDay(h.FECHA)} · ${cap(h.FRENTE)}</span>
+        <span class="ztl-yevent-desc" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${descShortFullHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</span>
       </div>
       <div class="ztl-actions">
         <button class="ztl-action-btn" data-hito-expand-pkey="${escapeAttr(h._pkey)}" type="button" title="Ver foto y texto en grande">🔍</button>
@@ -2496,9 +2498,9 @@ window.addEventListener('unhandledrejection', function(e){
           <span class="ztl-resize-handle" data-pkey="${escapeAttr(h._pkey)}" title="Arrastrar para cambiar el tamaño de la foto"></span>
         </div>
         <div class="ztl-year-big">${year}</div>
-        <div class="ztl-yevent-desc-lg" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${descShortFullHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</div>
-        <div class="ztl-sub">${cap(h.FRENTE)}</div>
         <div class="ztl-yevent-subfrente">${escapeHtml(cap(h.SUBFRENTE) || '—')}</div>
+        <div class="ztl-sub">${fmtMonthDay(h.FECHA)} · ${cap(h.FRENTE)}</div>
+        <div class="ztl-yevent-desc-lg" title="${escapeAttr(h.DESCRIPCION || h.TIPO_EVENTO || '')}">${descShortFullHtml(h.DESCRIPCION || cap(h.TIPO_EVENTO) || '')}</div>
         <div class="ztl-actions">
           <button class="ztl-action-btn" data-hito-expand-pkey="${escapeAttr(h._pkey)}" type="button" title="Ver foto y texto en grande">🔍</button>
           <button class="ztl-action-btn admin-only" data-hito-edit-pkey="${escapeAttr(h._pkey)}" data-hito-edit-ismanual="${h._manual?'1':'0'}" data-hito-edit-id="${escapeAttr(h.ID)}" type="button" title="Editar hito">✏️</button>
@@ -2966,7 +2968,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796598859';
+  const APP_BUILD = '1796600111';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
