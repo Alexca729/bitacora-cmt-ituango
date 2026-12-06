@@ -99,14 +99,18 @@
   a{ color: var(--accent); }
   button{ font-family:inherit; }
 
-  .masthead{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; padding-block: 6px 22px; border-bottom:1px solid var(--hairline); flex-wrap:wrap; }
-  .masthead-brand{ display:flex; align-items:flex-start; gap:16px; }
-  .epm-logo{ height:34px; width:auto; flex:none; margin-top:3px; background:#fff; padding:4px 7px; border-radius:7px; box-shadow:var(--shadow); }
-  .masthead .eyebrow{ font-family:"IBM Plex Mono", monospace; font-size:11.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  /* Encabezado: el logo y el título van arriba y son lo que más resalta; la información
+     de la derecha (fuente, responsable, botones de administración) queda más discreta. */
+  .masthead{ display:flex; justify-content:space-between; align-items:flex-start; gap:24px; padding-block: 6px 22px; border-bottom:1px solid var(--hairline); flex-wrap:wrap; }
+  .masthead-brand{ display:flex; align-items:center; gap:22px; }
+  .epm-logo{ height:76px; width:auto; flex:none; background:#fff; padding:8px 14px; border-radius:12px; box-shadow:var(--shadow); }
+  .masthead .eyebrow{ font-family:"IBM Plex Mono", monospace; font-size:11.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--accent); display:flex; align-items:center; gap:8px; margin-bottom:6px; }
   .masthead .eyebrow .dot{ width:7px; height:7px; border-radius:50%; background:var(--good); box-shadow:0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
-  .masthead h1{ font-size:clamp(26px,3.4vw,34px); font-weight:700; letter-spacing:-.01em; }
-  .masthead .sub{ color:var(--ink-2); font-size:14.5px; margin-top:5px; }
-  .masthead .meta{ text-align:right; color:var(--ink-muted); font-size:12.5px; line-height:1.7; margin-left:auto; }
+  .masthead h1{ font-size:clamp(32px,4.4vw,46px); font-weight:700; letter-spacing:-.01em; line-height:1.05; }
+  .masthead .sub{ color:var(--ink-2); font-size:15px; margin-top:6px; }
+  .masthead .meta{ text-align:right; color:var(--ink-muted); font-size:11.5px; line-height:1.6; margin-left:auto; }
+  .masthead .meta .reset-link{ font-size:11.5px; }
+  @media (max-width:700px){ .epm-logo{ height:54px; padding:6px 10px; } }
   .masthead .meta b{ color:var(--ink-2); font-weight:500; }
   .masthead .sync-btn{ display:inline-flex; gap:6px; align-items:center; }
 
@@ -576,9 +580,9 @@
       <div style="margin-top:8px;">
         Fuente: <b id="source-name">Bitácora de Hitos y eventos CMT.xlsx</b><br>
         Responsable: <b>Alexander Castillo Gudiño</b><br>
-        <span id="role-indicator" style="font-size:12px; color:var(--ink-muted);"></span>
+        <span id="role-indicator" style="font-size:11.5px; color:var(--ink-muted);"></span>
         <button class="reset-link" id="btn-role-toggle" type="button" style="margin-left:4px;"></button>
-        <button class="reset-link admin-only" id="btn-role-change-pass" type="button" style="margin-left:6px; font-size:12px;">Cambiar clave de administrador</button>
+        <button class="reset-link admin-only" id="btn-role-change-pass" type="button" style="margin-left:6px;">Cambiar clave de administrador</button>
       </div>
       <div class="admin-only" style="margin-top:8px;">
         <label class="reset-link sync-btn" style="cursor:pointer; color:var(--accent); font-weight:600;">⟳ Cargar Excel actualizado<input type="file" id="excel-reload-input" accept=".xlsx" style="display:none;"></label> ·
@@ -2962,7 +2966,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796598747';
+  const APP_BUILD = '1796598859';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
