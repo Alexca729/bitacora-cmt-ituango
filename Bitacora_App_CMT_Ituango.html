@@ -1967,13 +1967,39 @@ window.addEventListener('unhandledrejection', function(e){
     // en "CMT" solo aparecen esos. La elección se recuerda en este navegador.
     const viewSwitch = document.getElementById('hitos-view-switch');
     const isCmt = r => r.COMPONENTE === 'CMT';
-    const viewCounts = { general: allHitos.filter(r => !isCmt(r)).length, cmt: allHitos.filter(isCmt).length, all: allHitos.length };
-    viewSwitch.querySelectorAll('[data-count]').forEach(s => { s.textContent = `(${viewCounts[s.dataset.count]})`; });
+    // Los conteos y los botones de componente reflejan solo lo que de verdad se ve en la
+    // línea: sin tarjetas apagadas (salvo con "Ver apagadas") y con los demás filtros
+    // aplicados (años, frente, subfrente, tipo, búsqueda). Un componente sin hitos visibles
+    // no muestra botón.
+    const passesOtherFilters = r => {
+      if (r.EVENTO !== 'HITO') return false;
+      if (!SHOW_OFF_HITOS && r._hiddenFromTimeline) return false;
+      const y = +r.FECHA.slice(0,4);
+      if (y < hitosFilterState.yFrom || y > hitosFilterState.yTo) return false;
+      if (hitosFilterState.frente && r.FRENTE !== hitosFilterState.frente) return false;
+      if (hitosFilterState.subfrente && r.SUBFRENTE !== hitosFilterState.subfrente) return false;
+      if (hitosFilterState.tipoEvento && r.TIPO_EVENTO !== hitosFilterState.tipoEvento) return false;
+      if (hitosFilterState.search && !normalizeText(r.DESCRIPCION || '').includes(hitosFilterState.search)) return false;
+      return true;
+    };
     const paintViewSwitch = () => {
+      const visible = records.filter(passesOtherFilters);
+      const viewCounts = { general: visible.filter(r => !isCmt(r)).length, cmt: visible.filter(isCmt).length, all: visible.length };
+      viewSwitch.querySelectorAll('[data-count]').forEach(s => { s.textContent = `(${viewCounts[s.dataset.count]})`; });
       viewSwitch.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === HITOS_VIEW ? 'true' : 'false'));
-      // Los chips de componente: en "CMT" no tienen sentido; en "generales" se quita el chip CMT.
-      chipsEl.style.display = HITOS_VIEW === 'cmt' ? 'none' : '';
-      chipsEl.querySelectorAll('.chip').forEach(c => { c.style.display = (HITOS_VIEW === 'general' && c.dataset.comp === 'CMT') ? 'none' : ''; });
+      // Los chips de componente: en "CMT" no tienen sentido; en "generales" se quita el chip CMT;
+      // y se esconde cualquier componente que no tenga hitos visibles.
+      const inView = visible.filter(r => HITOS_VIEW === 'general' ? !isCmt(r) : HITOS_VIEW === 'cmt' ? isCmt(r) : true);
+      const cc = countBy(inView, 'COMPONENTE');
+      let shownChips = 0;
+      chipsEl.querySelectorAll('.chip').forEach(c => {
+        const n = cc[c.dataset.comp] || 0;
+        const show = n > 0 && !(HITOS_VIEW === 'general' && c.dataset.comp === 'CMT');
+        c.style.display = show ? '' : 'none';
+        const m = c.querySelector('.mono'); if (m) m.textContent = `(${n})`;
+        if (show) shownChips++;
+      });
+      chipsEl.style.display = (HITOS_VIEW === 'cmt' || shownChips === 0) ? 'none' : '';
       const pt = document.querySelector('#hitos-resize-wrap .proj-title');
       if (pt) pt.textContent = `Línea de tiempo de ${HITOS_VIEW === 'cmt' ? 'hitos CMT' : HITOS_VIEW === 'general' ? 'hitos generales' : 'hitos'} · Bitácora CMT Ituango`;
     };
@@ -3010,7 +3036,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796928425';
+  const APP_BUILD = '1796929110';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
