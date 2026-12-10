@@ -451,6 +451,13 @@
   .chip .sw{ width:8px; height:8px; border-radius:50%; }
   .chip[aria-pressed="true"]{ background:var(--accent-wash); border-color:var(--accent); color:var(--ink); font-weight:500; }
   .chips-row{ display:flex; flex-wrap:wrap; gap:8px; }
+  /* Selector de vista de la línea de tiempo: Hitos generales / Hitos CMT / Todos */
+  .ztl-view-switch{ display:inline-flex; border:1px solid var(--accent); border-radius:10px; overflow:hidden; margin-bottom:10px; background:var(--surface); }
+  .ztl-view-switch button{ font-family:inherit; font-size:13px; font-weight:600; color:var(--accent); background:none; border:none; padding:8px 16px; cursor:pointer; }
+  .ztl-view-switch button + button{ border-left:1px solid var(--accent); }
+  .ztl-view-switch button:hover{ background:var(--accent-wash); }
+  .ztl-view-switch button[aria-pressed="true"]{ background:var(--accent); color:#fff; }
+  .ztl-view-switch .mono{ font-weight:500; opacity:.85; font-size:11.5px; }
   .reset-link{ font-size:12.5px; color:var(--accent); background:none; border:none; cursor:pointer; font-family:inherit; padding:4px 2px; }
   .reset-link.push{ margin-left:auto; }
   /* Filtro general: queda fijo arriba al bajar por la pagina y filtra todas las secciones */
@@ -693,6 +700,11 @@
       <input type="search" id="hitos-f-search" placeholder="Buscar en la descripción…">
     </div>
     <button class="reset-link push" id="hitos-f-reset">Limpiar filtros</button>
+  </div>
+  <div class="ztl-view-switch" id="hitos-view-switch" role="group" aria-label="Qué hitos mostrar en la línea de tiempo">
+    <button type="button" data-view="general" title="Hitos del proyecto, sin los del CMT">Hitos generales <span class="mono" data-count="general"></span></button>
+    <button type="button" data-view="cmt" title="Solo los hitos del Centro de Monitoreo Técnico">Hitos CMT <span class="mono" data-count="cmt"></span></button>
+    <button type="button" data-view="all" title="Todos los hitos juntos">Todos <span class="mono" data-count="all"></span></button>
   </div>
   <div class="chips-row" id="hitos-chips-componente" style="margin-bottom:10px;"></div>
   <div class="filter-bar admin-only" id="hitos-hidden-bar" style="margin-bottom:10px; display:none;">
@@ -1922,6 +1934,8 @@ window.addEventListener('unhandledrejection', function(e){
   // Filtro propio de la linea de tiempo (por año y por componente/frente), separado del
   // filtro de Registro de eventos: no afecta la tabla, solo que hitos se ven en el mural.
   let hitosFilterState = { yFrom: null, yTo: null, componentes: new Set(), frente: '', subfrente: '', tipoEvento: '', search: '' };
+  let HITOS_VIEW = (() => { try { const v = localStorage.getItem('bitacora_hitos_view'); return ['general','cmt','all'].includes(v) ? v : 'general'; } catch(_){ return 'general'; } })();
+  let HITOS_VIEW_APPLY = null;
   async function renderHitosFiltered(records){
     const selFrom = freshEl('hitos-f-year-from');
     const selTo = freshEl('hitos-f-year-to');
@@ -1949,6 +1963,30 @@ window.addEventListener('unhandledrejection', function(e){
 
     const compCounts = countBy(allHitos, 'COMPONENTE');
     const chipsEl = document.getElementById('hitos-chips-componente');
+    // Selector Hitos generales / Hitos CMT / Todos. En "generales" no aparecen los del CMT;
+    // en "CMT" solo aparecen esos. La elección se recuerda en este navegador.
+    const viewSwitch = document.getElementById('hitos-view-switch');
+    const isCmt = r => r.COMPONENTE === 'CMT';
+    const viewCounts = { general: allHitos.filter(r => !isCmt(r)).length, cmt: allHitos.filter(isCmt).length, all: allHitos.length };
+    viewSwitch.querySelectorAll('[data-count]').forEach(s => { s.textContent = `(${viewCounts[s.dataset.count]})`; });
+    const paintViewSwitch = () => {
+      viewSwitch.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === HITOS_VIEW ? 'true' : 'false'));
+      // Los chips de componente: en "CMT" no tienen sentido; en "generales" se quita el chip CMT.
+      chipsEl.style.display = HITOS_VIEW === 'cmt' ? 'none' : '';
+      chipsEl.querySelectorAll('.chip').forEach(c => { c.style.display = (HITOS_VIEW === 'general' && c.dataset.comp === 'CMT') ? 'none' : ''; });
+      const pt = document.querySelector('#hitos-resize-wrap .proj-title');
+      if (pt) pt.textContent = `Línea de tiempo de ${HITOS_VIEW === 'cmt' ? 'hitos CMT' : HITOS_VIEW === 'general' ? 'hitos generales' : 'hitos'} · Bitácora CMT Ituango`;
+    };
+    if (!viewSwitch.dataset.bound){
+      viewSwitch.dataset.bound = '1';
+      viewSwitch.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-view]');
+        if (!b || b.dataset.view === HITOS_VIEW) return;
+        HITOS_VIEW = b.dataset.view;
+        try { localStorage.setItem('bitacora_hitos_view', HITOS_VIEW); } catch(_){}
+        if (HITOS_VIEW_APPLY) HITOS_VIEW_APPLY();
+      });
+    }
     chipsEl.innerHTML = COMPONENTE_ORDER.filter(c => compCounts[c]).map(c => `
       <button class="chip" type="button" data-comp="${escapeAttr(c)}" aria-pressed="true">
         <span class="sw" style="background:${tok(COMPONENTE_SLOT[c])}"></span>${cap(c)} <span class="mono">(${compCounts[c]})</span>
@@ -1961,15 +1999,19 @@ window.addEventListener('unhandledrejection', function(e){
         if (r.EVENTO !== 'HITO') return false;
         const y = +r.FECHA.slice(0,4);
         if (y < hitosFilterState.yFrom || y > hitosFilterState.yTo) return false;
-        if (!hitosFilterState.componentes.has(r.COMPONENTE)) return false;
+        if (HITOS_VIEW === 'general' && isCmt(r)) return false;
+        if (HITOS_VIEW === 'cmt' && !isCmt(r)) return false;
+        if (HITOS_VIEW !== 'cmt' && !hitosFilterState.componentes.has(r.COMPONENTE)) return false;
         if (hitosFilterState.frente && r.FRENTE !== hitosFilterState.frente) return false;
         if (hitosFilterState.subfrente && r.SUBFRENTE !== hitosFilterState.subfrente) return false;
         if (hitosFilterState.tipoEvento && r.TIPO_EVENTO !== hitosFilterState.tipoEvento) return false;
         if (hitosFilterState.search && !normalizeText(r.DESCRIPCION || '').includes(hitosFilterState.search)) return false;
         return true;
       });
+      paintViewSwitch();
       await renderHitos(filtered);
     }
+    HITOS_VIEW_APPLY = apply;
 
     selFrom.addEventListener('change', () => { hitosFilterState.yFrom = +selFrom.value; apply(); });
     selTo.addEventListener('change', () => { hitosFilterState.yTo = +selTo.value; apply(); });
@@ -2968,7 +3010,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796600111';
+  const APP_BUILD = '1796928425';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
