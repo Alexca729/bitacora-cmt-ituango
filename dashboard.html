@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablero interactivo · Bitácora CMT Ituango</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<!--
+  Tablero interactivo de una sola "diapositiva" (16:9) para proyectar o insertar en PowerPoint
+  (Insertar → Complementos → "Web Viewer" con la dirección publicada de esta página).
+  Lee los mismos datos publicados de la app (bitacora_data.js) y las fotos (fotos_manifest.json).
+  Los filtros y los clics en las gráficas cambian todo el tablero al instante.
+-->
+<style>
+  :root{
+    --bg:#06150f; --panel:#0c2219; --panel-2:#112c21; --line:#1d3d30; --ink:#eaf5ef; --ink-2:#a9c4b6; --muted:#6f8f80;
+    --green:#00b464; --green-2:#2fd98a; --blue:#2f9be6; --orange:#f39200; --lime:#8db92e; --yellow:#f5b700; --teal:#2fbfa0; --gray:#8a9a92;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; background:#020a07; color:var(--ink); font-family:"IBM Plex Sans", Arial, sans-serif; overflow:hidden; }
+  /* Lienzo fijo 1280x720 que se escala para llenar la ventana (como una diapositiva) */
+  #stage{ position:absolute; left:50%; top:50%; width:1280px; height:720px; transform-origin:center center;
+    background:radial-gradient(1200px 600px at 85% -10%, #0f3a28 0%, transparent 60%), var(--bg); padding:18px 22px; display:flex; flex-direction:column; gap:12px; }
+  header{ display:flex; align-items:center; gap:16px; }
+  .logo{ background:#fff; border-radius:10px; padding:6px 10px; height:52px; display:flex; align-items:center; }
+  .logo img{ height:40px; }
+  .ttl h1{ margin:0; font-family:"IBM Plex Sans Condensed"; font-size:26px; letter-spacing:-.01em; }
+  .ttl .sub{ font-size:12px; color:var(--green-2); letter-spacing:.08em; text-transform:uppercase; margin-top:2px; }
+  .filters{ margin-left:auto; display:flex; gap:8px; align-items:flex-end; }
+  .f{ display:flex; flex-direction:column; gap:3px; }
+  .f label{ font-size:10px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+  .f select{ background:var(--panel-2); color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:6px 8px; font:inherit; font-size:12.5px; min-width:108px; cursor:pointer; }
+  .f select:focus{ outline:2px solid var(--green); }
+  .btn{ background:var(--green); color:#03140c; border:none; border-radius:7px; padding:7px 12px; font:inherit; font-weight:700; font-size:12.5px; cursor:pointer; }
+  .btn:hover{ background:var(--green-2); }
+  .kpis{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .kpi{ background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--line); border-radius:12px; padding:10px 14px; position:relative; overflow:hidden; }
+  .kpi::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--c,var(--green)); }
+  .kpi .l{ font-size:10.5px; color:var(--ink-2); letter-spacing:.08em; text-transform:uppercase; }
+  .kpi .v{ font-family:"IBM Plex Sans Condensed"; font-size:34px; font-weight:700; line-height:1.1; color:var(--c,var(--green)); }
+  .kpi .s{ font-size:11px; color:var(--muted); }
+  .grid{ flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr 400px; grid-template-rows:1fr 1fr; gap:10px; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; min-height:0; }
+  .card h2{ margin:0 0 6px; font-size:13px; font-weight:600; color:var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
+  .card h2 span{ font-size:10.5px; color:var(--muted); font-weight:400; }
+  .card svg{ flex:1; width:100%; min-height:0; }
+  #c-year{ grid-column:1 / span 2; }
+  #c-hitos{ grid-column:3; grid-row:1 / span 2; }
+  .hlist{ flex:1; overflow:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
+  .hlist::-webkit-scrollbar{ width:6px; } .hlist::-webkit-scrollbar-thumb{ background:var(--line); border-radius:3px; }
+  .h{ display:grid; grid-template-columns:78px 1fr; gap:10px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:7px; }
+  .h .ph{ width:78px; height:62px; border-radius:7px; background:#0a1d15 center/cover no-repeat; display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--muted); }
+  .h .sf{ font-family:"IBM Plex Sans Condensed"; font-weight:700; font-size:13.5px; text-transform:uppercase; line-height:1.15; }
+  .h .df{ font-size:10px; font-weight:600; color:var(--green-2); text-transform:uppercase; letter-spacing:.03em; margin:2px 0 3px; }
+  .h .ds{ font-size:11px; color:var(--ink-2); line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .h .tag{ display:inline-block; font-size:9.5px; padding:1px 6px; border-radius:99px; margin-left:4px; vertical-align:middle; color:#03140c; font-weight:700; }
+  .empty{ color:var(--muted); font-size:12px; padding:20px; text-align:center; }
+  .bar{ cursor:pointer; transition:opacity .15s; } .bar:hover{ opacity:.8; }
+  .dim{ opacity:.25; }
+  .axis{ fill:var(--muted); font-size:11px; } .val{ fill:var(--ink); font-size:11px; font-weight:600; }
+  .legend{ fill:var(--ink-2); font-size:11px; }
+  footer{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); }
+  footer a{ color:var(--green-2); }
+  .tip{ position:absolute; pointer-events:none; background:#021009; border:1px solid var(--green); color:var(--ink); font-size:12px; padding:5px 8px; border-radius:6px; opacity:0; transition:opacity .1s; z-index:9; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <div class="logo"><img src="epm-logo.png" alt="EPM"></div>
+    <div class="ttl">
+      <h1>Bitácora de Hitos y Eventos</h1>
+      <div class="sub">Centro de Monitoreo Técnico · Proyecto Hidroeléctrico Ituango</div>
+    </div>
+    <div class="filters">
+      <div class="f"><label for="f-anio">Año</label><select id="f-anio"></select></div>
+      <div class="f"><label for="f-est">Estación</label><select id="f-est"></select></div>
+      <div class="f"><label for="f-comp">Componente</label><select id="f-comp"></select></div>
+      <div class="f"><label for="f-ev">Evento</label><select id="f-ev"></select></div>
+      <button class="btn" id="f-reset" type="button" title="Quitar todos los filtros">Limpiar</button>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi" style="--c:var(--green-2)"><div class="l">Eventos</div><div class="v" id="k-ev">–</div><div class="s" id="k-ev-s"></div></div>
+    <div class="kpi" style="--c:var(--green)"><div class="l">Hitos</div><div class="v" id="k-hi">–</div><div class="s" id="k-hi-s"></div></div>
+    <div class="kpi" style="--c:var(--blue)"><div class="l">Relevantes</div><div class="v" id="k-re">–</div><div class="s" id="k-re-s"></div></div>
+    <div class="kpi" style="--c:var(--orange)"><div class="l">Estación principal</div><div class="v" id="k-es" style="font-size:26px; padding-top:5px;">–</div><div class="s" id="k-es-s"></div></div>
+    <div class="kpi" style="--c:var(--lime)"><div class="l">Con evidencia fotográfica</div><div class="v" id="k-fo">–</div><div class="s" id="k-fo-s"></div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card" id="c-year"><h2>Eventos por año <span><b style="color:#00b464">■</b> Hitos &nbsp; <b style="color:#2f9be6">■</b> Relevantes / otros &nbsp;·&nbsp; clic en una barra para filtrar</span></h2><svg id="g-year"></svg></div>
+    <div class="card" id="c-est"><h2>Eventos por estación <span>clic para filtrar</span></h2><svg id="g-est"></svg></div>
+    <div class="card" id="c-comp"><h2>Eventos por componente <span>clic para filtrar</span></h2><svg id="g-comp"></svg></div>
+    <div class="card" id="c-hitos"><h2>Hitos <span id="h-count"></span></h2><div class="hlist" id="h-list"></div></div>
+  </section>
+
+  <footer>
+    <span id="foot-filtro">Sin filtros</span>
+    <span>Fuente: Bitácora de Hitos y eventos CMT · EPM · <a href="./" target="_blank" rel="noopener">abrir bitácora completa</a></span>
+  </footer>
+  <div class="tip" id="tip"></div>
+</div>
+
+<script>document.write('<script src="bitacora_data.js?v=' + Date.now() + '"><\/script>');</script>
+<script>
+(async function(){
+  const stage = document.getElementById('stage');
+  function fit(){ const s = Math.min(innerWidth / 1280, innerHeight / 720); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+  addEventListener('resize', fit); fit();
+
+  const R = (typeof RECORDS_DATA !== 'undefined' ? RECORDS_DATA : []).filter(r => r && r.FECHA);
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  function hashStr(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
+  R.forEach(r => { r._k = 'k' + hashStr((r.FECHA || '') + '|' + norm(r.DESCRIPCION).trim() + '|' + norm(r.TIPO_EVENTO).trim()); r._y = r.FECHA.slice(0, 4); });
+
+  let PHOTOS = {};
+  try { const m = await (await fetch('fotos_manifest.json?v=' + Date.now())).json(); m.forEach(p => { (PHOTOS[p.eventId] = PHOTOS[p.eventId] || []).push(p.path); }); } catch(_){}
+
+  const cap = s => { s = String(s || '').trim(); return s ? s.charAt(0) + s.slice(1).toLowerCase() : '—'; };
+  const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const fmt = f => { const [y, m, d] = f.split('-'); return `${+d} ${MES[+m - 1]} ${y}`; };
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const COMP_C = { 'CIVIL':'#00b464', 'CMT':'#2f9be6', 'ELECTROMECÁNICA':'#f39200', 'COMPUESTO':'#8db92e', 'SOCIO-AMBIENTAL':'#f5b700', 'ORIGEN NATURAL':'#2fbfa0', 'PMU':'#8a9a92' };
+  const EST_C = { 'CCTV':'#00b464', 'SISMOLOGÍA':'#2f9be6', 'HIDROMETRÍA':'#f39200', 'INTERFEROMETRÍA':'#8db92e', 'GEODESIA':'#2fbfa0' };
+  const valid = v => v && v !== 'N/A';
+
+  // ---- filtros ----
+  const F = { anio:'', est:'', comp:'', ev:'' };
+  const sel = { anio: el('f-anio'), est: el('f-est'), comp: el('f-comp'), ev: el('f-ev') };
+  function el(id){ return document.getElementById(id); }
+  const uniq = k => [...new Set(R.map(r => r[k]).filter(valid))].sort();
+  function fill(s, values, label){ s.innerHTML = `<option value="">Todos</option>` + values.map(v => `<option value="${esc(v)}">${esc(label ? label(v) : v)}</option>`).join(''); }
+  fill(sel.anio, [...new Set(R.map(r => r._y))].sort());
+  fill(sel.est, uniq('ESTACION'), cap);
+  fill(sel.comp, uniq('COMPONENTE'), cap);
+  fill(sel.ev, uniq('EVENTO'), v => v === 'HITO' ? 'Hitos' : v === 'RELEVANTE' ? 'Relevantes' : cap(v));
+  Object.entries(sel).forEach(([k, s]) => s.addEventListener('change', () => { F[k] = s.value; render(); }));
+  el('f-reset').addEventListener('click', () => { Object.keys(F).forEach(k => { F[k] = ''; sel[k].value = ''; }); render(); });
+  function setF(k, v){ F[k] = F[k] === v ? '' : v; sel[k].value = F[k]; render(); }
+
+  const pass = (r, skip) => (skip === 'anio' || !F.anio || r._y === F.anio) && (skip === 'est' || !F.est || r.ESTACION === F.est)
+    && (skip === 'comp' || !F.comp || r.COMPONENTE === F.comp) && (skip === 'ev' || !F.ev || r.EVENTO === F.ev);
+
+  // ---- tooltip ----
+  const tip = el('tip');
+  function showTip(e, html){ tip.innerHTML = html; tip.style.opacity = 1; moveTip(e); }
+  function moveTip(e){ const b = stage.getBoundingClientRect(), s = b.width / 1280; tip.style.left = ((e.clientX - b.left) / s + 12) + 'px'; tip.style.top = ((e.clientY - b.top) / s - 30) + 'px'; }
+  function hideTip(){ tip.style.opacity = 0; }
+  function bindTips(svg){ svg.querySelectorAll('[data-tip]').forEach(n => { n.addEventListener('mousemove', e => showTip(e, n.dataset.tip)); n.addEventListener('mouseleave', hideTip); }); }
+
+  const box = svg => { const r = svg.getBoundingClientRect(), s = stage.getBoundingClientRect().width / 1280; return { w: r.width / s, h: r.height / s }; };
+
+  // ---- gráfica por año (apilada por tipo de evento) ----
+  function drawYear(){
+    const svg = el('g-year'), { w, h } = box(svg);
+    const recs = R.filter(r => pass(r, 'anio'));
+    const ys = []; const all = R.map(r => +r._y); for (let y = Math.min(...all); y <= Math.max(...all); y++) ys.push(String(y));
+    const data = ys.map(y => ({ y, hi: recs.filter(r => r._y === y && r.EVENTO === 'HITO').length, ot: recs.filter(r => r._y === y && r.EVENTO !== 'HITO').length }));
+    const max = Math.max(1, ...data.map(d => d.hi + d.ot));
+    const pl = 10, pr = 10, pt = 18, pb = 22, bw = (w - pl - pr) / ys.length;
+    let o = '';
+    data.forEach((d, i) => {
+      const x = pl + i * bw + bw * 0.18, bwi = bw * 0.64, tot = d.hi + d.ot;
+      const hT = (h - pt - pb) * tot / max, hH = (h - pt - pb) * d.hi / max;
+      const dim = F.anio && F.anio !== d.y ? ' dim' : '';
+      o += `<g class="bar${dim}" data-y="${d.y}" data-tip="${d.y}: ${tot} eventos · ${d.hi} hitos">`;
+      o += `<rect x="${x}" y="${pt}" width="${bwi}" height="${h - pt - pb}" fill="transparent"/>`;
+      o += `<rect x="${x}" y="${h - pb - hT}" width="${bwi}" height="${Math.max(0, hT - hH)}" rx="3" fill="#2f9be6"/>`;
+      if (d.hi) o += `<rect x="${x}" y="${h - pb - hH}" width="${bwi}" height="${hH}" rx="3" fill="#00b464"/>`;
+      if (tot) o += `<text class="val" x="${x + bwi / 2}" y="${h - pb - hT - 5}" text-anchor="middle">${tot}</text>`;
+      o += `<text class="axis" x="${x + bwi / 2}" y="${h - 6}" text-anchor="middle">${d.y}</text></g>`;
+    });
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = o;
+    svg.querySelectorAll('.bar').forEach(b => b.addEventListener('click', () => setF('anio', b.dataset.y)));
+    bindTips(svg);
+  }
+
+  // ---- barras horizontales por estación ----
+  function drawEst(){
+    const svg = el('g-est'), { w, h } = box(svg);
+    const recs = R.filter(r => pass(r, 'est'));
+    const names = uniq('ESTACION');
+    const data = names.map(n => ({ n, v: recs.filter(r => r.ESTACION === n).length })).sort((a, b) => b.v - a.v);
+    const max = Math.max(1, ...data.map(d => d.v)), lw = 108, rh = (h - 6) / Math.max(1, data.length);
+    let o = '';
+    data.forEach((d, i) => {
+      const y = 3 + i * rh, bh = Math.min(22, rh * 0.62), bwid = (w - lw - 36) * d.v / max, c = EST_C[d.n] || '#00b464';
+      const dim = F.est && F.est !== d.n ? ' dim' : '';
+      o += `<g class="bar${dim}" data-v="${esc(d.n)}" data-tip="${esc(cap(d.n))}: ${d.v} eventos"><rect x="0" y="${y}" width="${w}" height="${rh}" fill="transparent"/>`;
+      o += `<text class="axis" x="${lw - 8}" y="${y + rh / 2 + 4}" text-anchor="end" style="fill:var(--ink-2)">${esc(cap(d.n))}</text>`;
+      o += `<rect x="${lw}" y="${y + (rh - bh) / 2}" width="${Math.max(2, bwid)}" height="${bh}" rx="4" fill="${c}"/>`;
+      o += `<text class="val" x="${lw + bwid + 6}" y="${y + rh / 2 + 4}">${d.v}</text></g>`;
+    });
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = o;
+    svg.querySelectorAll('.bar').forEach(b => b.addEventListener('click', () => setF('est', b.dataset.v)));
+    bindTips(svg);
+  }
+
+  // ---- dona por componente ----
+  function drawComp(){
+    const svg = el('g-comp'), { w, h } = box(svg);
+    const recs = R.filter(r => pass(r, 'comp'));
+    const data = uniq('COMPONENTE').map(n => ({ n, v: recs.filter(r => r.COMPONENTE === n).length })).filter(d => d.v).sort((a, b) => b.v - a.v);
+    const tot = data.reduce((a, d) => a + d.v, 0);
+    const r = Math.min(h / 2 - 6, w * 0.22), cx = r + 8, cy = h / 2, ri = r * 0.62;
+    let a0 = -Math.PI / 2, o = '';
+    data.forEach(d => {
+      const a1 = a0 + (tot ? d.v / tot : 0) * Math.PI * 2, large = a1 - a0 > Math.PI ? 1 : 0;
+      const p = (rad, a) => `${cx + rad * Math.cos(a)},${cy + rad * Math.sin(a)}`;
+      const dim = F.comp && F.comp !== d.n ? ' dim' : '';
+      const path = data.length === 1
+        ? `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0 M${cx - ri},${cy} a${ri},${ri} 0 1,1 ${2 * ri},0 a${ri},${ri} 0 1,1 ${-2 * ri},0`
+        : `M${p(r, a0)} A${r},${r} 0 ${large} 1 ${p(r, a1)} L${p(ri, a1)} A${ri},${ri} 0 ${large} 0 ${p(ri, a0)} Z`;
+      o += `<path class="bar${dim}" data-v="${esc(d.n)}" data-tip="${esc(cap(d.n))}: ${d.v} (${Math.round(d.v / tot * 100)}%)" d="${path}" fill="${COMP_C[d.n] || '#8a9a92'}" fill-rule="evenodd" stroke="var(--panel)" stroke-width="2"/>`;
+      a0 = a1;
+    });
+    o += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" style="fill:var(--ink); font-size:22px; font-weight:700; font-family:'IBM Plex Sans Condensed'">${tot}</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" class="axis">eventos</text>`;
+    const lx = cx + r + 18, lh = Math.min(20, (h - 8) / Math.max(1, data.length));
+    data.forEach((d, i) => {
+      const y = cy - (data.length * lh) / 2 + i * lh + lh / 2, dim = F.comp && F.comp !== d.n ? ' dim' : '';
+      o += `<g class="bar${dim}" data-v="${esc(d.n)}" data-tip="${esc(cap(d.n))}: ${d.v}"><rect x="${lx}" y="${y - 8}" width="${w - lx}" height="16" fill="transparent"/><rect x="${lx}" y="${y - 5}" width="10" height="10" rx="2" fill="${COMP_C[d.n] || '#8a9a92'}"/>`;
+      o += `<text class="legend" x="${lx + 16}" y="${y + 4}">${esc(cap(d.n))}  <tspan style="fill:var(--ink); font-weight:600">${d.v}</tspan></text></g>`;
+    });
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.innerHTML = o;
+    svg.querySelectorAll('.bar').forEach(b => b.addEventListener('click', () => setF('comp', b.dataset.v)));
+    bindTips(svg);
+  }
+
+  function drawHitos(recs){
+    const hitos = recs.filter(r => r.EVENTO === 'HITO').sort((a, b) => b.FECHA.localeCompare(a.FECHA));
+    el('h-count').textContent = `${hitos.length} hito${hitos.length === 1 ? '' : 's'} · más recientes primero`;
+    el('h-list').innerHTML = hitos.length ? hitos.map(r => {
+      const ph = (PHOTOS[r._k] || [])[0];
+      const c = COMP_C[r.COMPONENTE] || '#8a9a92';
+      return `<div class="h"><div class="ph" style="${ph ? `background-image:url('${esc(ph)}')` : ''}">${ph ? '' : 'Sin foto'}</div>
+        <div><div class="sf">${esc(r.SUBFRENTE || '—')}<span class="tag" style="background:${c}">${esc(cap(r.COMPONENTE))}</span></div>
+        <div class="df">${fmt(r.FECHA)} · ${esc(r.FRENTE || '')}</div><div class="ds">${esc(r.DESCRIPCION || '')}</div></div></div>`;
+    }).join('') : `<div class="empty">No hay hitos con estos filtros.</div>`;
+  }
+
+  function render(){
+    const recs = R.filter(r => pass(r));
+    const hi = recs.filter(r => r.EVENTO === 'HITO').length, re = recs.filter(r => r.EVENTO === 'RELEVANTE').length;
+    el('k-ev').textContent = recs.length; el('k-ev-s').textContent = `de ${R.length} registrados`;
+    el('k-hi').textContent = hi; el('k-hi-s').textContent = `${recs.filter(r => r.EVENTO === 'HITO' && r.COMPONENTE === 'CMT').length} del CMT`;
+    el('k-re').textContent = re; el('k-re-s').textContent = recs.length ? `${Math.round(re / recs.length * 100)}% de los eventos` : '—';
+    const ec = {}; recs.forEach(r => { if (valid(r.ESTACION)) ec[r.ESTACION] = (ec[r.ESTACION] || 0) + 1; });
+    const top = Object.entries(ec).sort((a, b) => b[1] - a[1])[0];
+    el('k-es').textContent = top ? cap(top[0]) : '—'; el('k-es-s').textContent = top ? `${top[1]} eventos` : 'sin estación';
+    const fo = recs.filter(r => PHOTOS[r._k]).length;
+    el('k-fo').textContent = fo; el('k-fo-s').textContent = recs.length ? `${Math.round(fo / recs.length * 100)}% de los eventos` : '—';
+    const act = [F.anio && `Año ${F.anio}`, F.est && cap(F.est), F.comp && cap(F.comp), F.ev && (F.ev === 'HITO' ? 'Hitos' : F.ev === 'RELEVANTE' ? 'Relevantes' : cap(F.ev))].filter(Boolean);
+    el('foot-filtro').textContent = act.length ? 'Filtros: ' + act.join(' · ') : 'Sin filtros · clic en las gráficas o use los filtros de arriba';
+    drawYear(); drawEst(); drawComp(); drawHitos(recs);
+  }
+  render();
+  addEventListener('resize', () => requestAnimationFrame(render));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+})();
+</script>
+</body>
+</html>
