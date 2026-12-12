@@ -124,7 +124,7 @@
   const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   const fmt = f => { const [y, m, d] = f.split('-'); return `${+d} ${MES[+m - 1]} ${y}`; };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
-  const COMP_C = { 'CIVIL':'#00b464', 'CMT':'#2f9be6', 'ELECTROMECÁNICA':'#f39200', 'COMPUESTO':'#8db92e', 'SOCIO-AMBIENTAL':'#f5b700', 'ORIGEN NATURAL':'#2fbfa0', 'PMU':'#8a9a92' };
+  const COMP_C = { 'CIVIL':'#00b464', 'CMT':'#2f9be6', 'ELECTROMECÁNICA':'#f39200', 'COMPUESTO':'#8db92e', 'SOCIO-AMBIENTAL':'#f5b700', 'ORIGEN NATURAL':'#2fbfa0', 'GESTIÓN DEL RIESGO':'#ff5a4f', 'OPERACIONES':'#a98ad6', 'EPM':'#39c7bf', 'PMU':'#8a9a92' };
   const EST_C = { 'CCTV':'#00b464', 'SISMOLOGÍA':'#2f9be6', 'HIDROMETRÍA':'#f39200', 'INTERFEROMETRÍA':'#8db92e', 'GEODESIA':'#2fbfa0' };
   const valid = v => v && v !== 'N/A';
 

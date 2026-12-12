@@ -16,7 +16,7 @@
     --accent:#009653; --accent-ink:#ffffff; --accent-wash:#e1f5ea;
     --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b; --critical-text:#a92c2c;
     --shadow: 0 1px 2px rgba(14,20,32,0.06), 0 8px 24px -12px rgba(14,20,32,0.18);
-    --s1:#009653; --s2:#0077c8; --s3:#f39200; --s4:#8db92e; --s5:#f5b700; --s6:#00573f; --s7:#6f6f6e; /* paleta corporativa EPM */
+    --s1:#009653; --s2:#0077c8; --s3:#f39200; --s4:#8db92e; --s5:#f5b700; --s6:#00573f; --s7:#6f6f6e; --s8:#d0342c; --s9:#7b5ea7; --s10:#00a19a; /* paleta corporativa EPM */
     --rel-alta:#d03b3b; --rel-media:#fab219; --rel-baja:#0ca30c;
     --page-tint: rgba(238,242,246,.86);
     --box-border: 1.5px solid var(--accent);
@@ -30,7 +30,7 @@
       --accent:#3ddb8f; --accent-ink:#06291a; --accent-wash:#0f2e1d;
       --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#e66767; --critical-text:#f0a0a0;
       --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 12px 32px -14px rgba(0,0,0,0.6);
-      --s1:#2fbf7a; --s2:#3b9ae1; --s3:#f7a733; --s4:#a6d14a; --s5:#ffcb2f; --s6:#5fae8c; --s7:#a3a3a3; /* paleta corporativa EPM (modo oscuro) */
+      --s1:#2fbf7a; --s2:#3b9ae1; --s3:#f7a733; --s4:#a6d14a; --s5:#ffcb2f; --s6:#5fae8c; --s7:#a3a3a3; --s8:#ff6b5e; --s9:#a98ad6; --s10:#39c7bf; /* paleta corporativa EPM (modo oscuro) */
       --rel-alta:#e66767; --rel-media:#fab219; --rel-baja:#0ca30c;
       --page-tint: rgba(10,13,19,.82);
     }
@@ -43,7 +43,7 @@
     --accent:#3ddb8f; --accent-ink:#06291a; --accent-wash:#0f2e1d;
     --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#e66767; --critical-text:#f0a0a0;
     --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 12px 32px -14px rgba(0,0,0,0.6);
-    --s1:#2fbf7a; --s2:#3b9ae1; --s3:#f7a733; --s4:#a6d14a; --s5:#ffcb2f; --s6:#5fae8c; --s7:#a3a3a3; /* paleta corporativa EPM (modo oscuro) */
+    --s1:#2fbf7a; --s2:#3b9ae1; --s3:#f7a733; --s4:#a6d14a; --s5:#ffcb2f; --s6:#5fae8c; --s7:#a3a3a3; --s8:#ff6b5e; --s9:#a98ad6; --s10:#39c7bf; /* paleta corporativa EPM (modo oscuro) */
     --rel-alta:#e66767; --rel-media:#fab219; --rel-baja:#0ca30c;
     --page-tint: rgba(10,13,19,.82);
   }
@@ -972,8 +972,16 @@ window.addEventListener('unhandledrejection', function(e){
   const cs = getComputedStyle(document.documentElement);
   const tok = name => cs.getPropertyValue(name).trim();
 
-  const COMPONENTE_ORDER = ["CIVIL","CMT","ELECTROMECÁNICA","COMPUESTO","SOCIO-AMBIENTAL","ORIGEN NATURAL","PMU"];
-  const COMPONENTE_SLOT = { "CIVIL":"--s1","CMT":"--s2","ELECTROMECÁNICA":"--s3","COMPUESTO":"--s4","SOCIO-AMBIENTAL":"--s5","ORIGEN NATURAL":"--s6","PMU":"--s7" };
+  const COMPONENTE_ORDER = ["CIVIL","CMT","ELECTROMECÁNICA","COMPUESTO","GESTIÓN DEL RIESGO","SOCIO-AMBIENTAL","ORIGEN NATURAL","OPERACIONES","EPM","PMU"];
+  const COMPONENTE_SLOT = { "CIVIL":"--s1","CMT":"--s2","ELECTROMECÁNICA":"--s3","COMPUESTO":"--s4","GESTIÓN DEL RIESGO":"--s8","SOCIO-AMBIENTAL":"--s5","ORIGEN NATURAL":"--s6","OPERACIONES":"--s9","EPM":"--s10","PMU":"--s7" };
+  // Si el Excel trae un componente que no está en la lista, se agrega al final (color gris) para
+  // que sus eventos no queden ocultos en el registro, la línea de tiempo ni las gráficas.
+  function registerComponentes(records){
+    records.forEach(r => {
+      const c = r.COMPONENTE;
+      if (c && c !== 'N/A' && !COMPONENTE_ORDER.includes(c)){ COMPONENTE_ORDER.push(c); COMPONENTE_SLOT[c] = COMPONENTE_SLOT[c] || '--s7'; }
+    });
+  }
   let YEARS = [];
   function computeYears(records){
     const yrs = records.map(r => +String(r.FECHA).slice(0,4)).filter(y => y > 1990 && y < 2100);
@@ -1641,6 +1649,7 @@ window.addEventListener('unhandledrejection', function(e){
         r._hiddenFromTimeline = !!ov.hidden;
       }
     });
+    registerComponentes(records);
     const { visible, pending } = await partitionDuplicates(records);
     records = visible;
     renderPendientes(pending);
@@ -2027,7 +2036,7 @@ window.addEventListener('unhandledrejection', function(e){
         if (y < hitosFilterState.yFrom || y > hitosFilterState.yTo) return false;
         if (HITOS_VIEW === 'general' && isCmt(r)) return false;
         if (HITOS_VIEW === 'cmt' && !isCmt(r)) return false;
-        if (HITOS_VIEW !== 'cmt' && !hitosFilterState.componentes.has(r.COMPONENTE)) return false;
+        if (HITOS_VIEW !== 'cmt' && COMPONENTE_ORDER.includes(r.COMPONENTE) && !hitosFilterState.componentes.has(r.COMPONENTE)) return false;
         if (hitosFilterState.frente && r.FRENTE !== hitosFilterState.frente) return false;
         if (hitosFilterState.subfrente && r.SUBFRENTE !== hitosFilterState.subfrente) return false;
         if (hitosFilterState.tipoEvento && r.TIPO_EVENTO !== hitosFilterState.tipoEvento) return false;
@@ -2812,7 +2821,7 @@ window.addEventListener('unhandledrejection', function(e){
         const y = +String(r.FECHA).slice(0,4);
         if (y < state.yFrom || y > state.yTo) return false;
         if (state.tipoObra && r.TIPO_OBRA !== state.tipoObra) return false;
-        if (!state.componentes.has(r.COMPONENTE)) return false;
+        if (COMPONENTE_ORDER.includes(r.COMPONENTE) && !state.componentes.has(r.COMPONENTE)) return false;
         if (state.destacados && !isDestacado(r)) return false;
         if (state.search){
           const hay = normalizeText([r.TIPO_EVENTO, r.FRENTE, r.SUBFRENTE, r.DESCRIPCION, r.COMPONENTE].join(' '));
@@ -3036,7 +3045,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1796929110';
+  const APP_BUILD = '1797068232';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
