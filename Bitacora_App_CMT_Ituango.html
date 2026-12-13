@@ -446,25 +446,29 @@
   /* Globo grande con la misma forma "globo + tarjeta": foto a la izquierda y, desde el
      centro del círculo, el rectángulo con año, subfrente, fecha · frente y descripción. */
   .ztl-ycontent.ztl-ycontent-single{
-    --D:150px; --b:2px;
-    display:grid; grid-template-columns:calc(var(--D) / 2) minmax(0, 200px);
-    grid-template-rows:repeat(4, auto); align-content:center; column-gap:14px; row-gap:2px;
-    text-align:left; position:relative; box-sizing:border-box; height:var(--D); width:max-content;
-    margin-left:auto; margin-right:auto; padding:0 16px 0 0; overflow:visible;
+    --D:150px; --b:2px; --gap:6px;
+    display:block; text-align:left; position:relative; box-sizing:border-box;
+    height:var(--D); width:calc(var(--D) / 2 + 230px);
+    margin-left:auto; margin-right:auto; padding:16px 16px 0 0; overflow:visible;
     transform-origin:center;
     background:var(--surface-2); border:var(--b) solid var(--accent); border-left:0;
     border-radius:0 14px 14px 0; box-shadow:var(--shadow);
   }
   .ztl-ycontent-single > .ztl-photo-lg{
-    grid-column:1; grid-row:1 / -1; align-self:center; z-index:2;
-    width:var(--D) !important; height:var(--D) !important; box-sizing:border-box;
-    margin:calc(var(--b) * -1) 0 calc(var(--b) * -1) calc(var(--D) / -2); padding:6px;
+    position:absolute; left:calc(var(--D) / -2); top:calc(var(--b) * -1); z-index:2;
+    width:var(--D) !important; height:var(--D) !important; box-sizing:border-box; margin:0; padding:6px;
     border:var(--b) solid var(--accent); background:var(--surface-2); box-shadow:none;
   }
-  .ztl-ycontent-single > :not(.ztl-photo-lg):not(.ztl-card-resize):not(.ztl-card-resize-x):not(.ztl-actions){ grid-column:2; position:relative; z-index:1; min-width:0; }
+  /* Molde invisible con la forma del círculo: cada línea de texto empieza en la curva de la foto */
+  .ztl-ycontent-single > .ztl-curve{
+    float:left; margin-top:-16px; width:calc(var(--D) / 2 + var(--gap)); height:calc(var(--D) - var(--b) * 2);
+    shape-outside:circle(calc(var(--D) / 2 + var(--gap)) at 0 50%);
+  }
+  .ztl-ycontent-single > :not(.ztl-photo-lg):not(.ztl-curve):not(.ztl-card-resize):not(.ztl-card-resize-x):not(.ztl-actions){ position:relative; z-index:1; }
   .ztl-ycontent-single .ztl-year-big{ font-size:26px; }
-  .ztl-ycontent-single > .ztl-yevent-subfrente{ text-align:left; margin-top:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  .ztl-ycontent-single .ztl-yevent-desc-lg{ max-width:none; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin-top:2px; }
+  .ztl-ycontent-single > .ztl-yevent-subfrente{ text-align:left; margin-top:2px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .ztl-ycontent-single > .ztl-sub{ margin-top:2px; }
+  .ztl-ycontent-single .ztl-yevent-desc-lg{ max-width:none; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; margin-top:4px; }
   .ztl-ycontent-single > .ztl-actions{ position:absolute; right:8px; bottom:4px; z-index:3; }
   .ztl-sub{ font-family:"IBM Plex Sans Condensed"; font-size:9.5px; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:.03em; margin-top:1px; }
   .ztl-draggable.ztl-show-desc .ztl-yevent-desc,
@@ -2625,6 +2629,7 @@ window.addEventListener('unhandledrejection', function(e){
           <span class="plus">＋</span><span>Foto</span>
           <span class="ztl-resize-handle" data-pkey="${escapeAttr(h._pkey)}" title="Arrastrar para cambiar el tamaño de la foto"></span>
         </div>
+        <span class="ztl-curve" aria-hidden="true"></span>
         <div class="ztl-year-big">${year}</div>
         <div class="ztl-yevent-subfrente">${escapeHtml(cap(h.SUBFRENTE) || '—')}</div>
         <div class="ztl-sub">${fmtMonthDay(h.FECHA)} · ${cap(h.FRENTE)}</div>
@@ -3100,7 +3105,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1797154447';
+  const APP_BUILD = '1797155353';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
