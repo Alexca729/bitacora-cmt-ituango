@@ -290,7 +290,7 @@
     background:linear-gradient(90deg, var(--accent), var(--s6) 50%, var(--accent));
     box-shadow:0 0 18px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 1px 2px rgba(0,0,0,.18);
   }
-  .ztl-slot{ width:340px; flex:none; position:relative; height:calc(var(--ztl-half,430px) * 2); z-index:1; pointer-events:none; }
+  .ztl-slot{ width:400px; flex:none; position:relative; height:calc(var(--ztl-half,430px) * 2); z-index:1; pointer-events:none; }
   /* pointer-events:none aqui es clave: cuando una tarjeta se escalona y "invade" visualmente
      el ancho del slot vecino, el contenedor vacio de ese vecino no debe bloquear el clic/arrastre
      de la tarjeta que en realidad esta debajo (ver .ztl-ycontent que lo reactiva). */
@@ -323,6 +323,23 @@
     box-shadow:var(--shadow); width:fit-content; min-width:170px; max-width:var(--card-w,100%); align-self:flex-start; box-sizing:border-box;
     transition:box-shadow .15s ease, border-color .15s ease, background .15s ease;
   }
+  /* Forma "globo + tarjeta": la foto redonda va a la izquierda, del mismo alto que la
+     tarjeta, y el rectángulo arranca en el centro del círculo (mitad de la foto por fuera). */
+  /* Alto de la tarjeta = diámetro del círculo; el borde verde del círculo sigue en los
+     bordes superior e inferior del rectángulo (sin cuadro sobresaliendo). */
+  .ztl-yevent{
+    --d:84px; --bs:1.5px; height:var(--d); min-height:0; box-sizing:border-box; align-items:center;
+    margin-left:calc(var(--d) / 2); padding:0 12px 0 0; gap:12px; overflow:visible;
+    border:var(--bs) solid var(--accent); border-left:0; border-radius:0 10px 10px 0;
+    max-width:min(var(--card-w,300px), 300px);
+  }
+  .ztl-yevent .ztl-photo.ztl-photo-sm{
+    width:var(--d) !important; height:var(--d) !important; box-sizing:border-box; flex:none;
+    margin:calc(var(--bs) * -1) 0 calc(var(--bs) * -1) calc(var(--d) / -2); padding:4px; z-index:2;
+    border:var(--bs) solid var(--accent); background:var(--surface-2); box-shadow:none;
+  }
+  .ztl-yevent .ztl-yevent-text{ overflow:hidden; max-height:calc(var(--d) - 10px); }
+  .ztl-yevent .ztl-yevent-desc{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
   .ztl-yevent:hover{ border-color:var(--accent); box-shadow:0 10px 24px rgba(0,0,0,.28), 0 0 0 1px var(--accent); background:var(--accent-wash); }
   @keyframes ztl-source-pulse{ 0%,100%{ box-shadow:0 0 0 4px var(--accent), 0 0 32px 10px var(--accent); } 50%{ box-shadow:0 0 0 4px var(--accent), 0 0 18px 4px var(--accent); } }
   .ztl-draggable.ztl-source-highlight{
@@ -426,6 +443,29 @@
      la vuelve a resumir. */
   .ztl-yevent-subfrente{ display:block; font-family:"IBM Plex Sans Condensed"; font-size:13px; line-height:1.2; color:var(--ink); font-weight:700; text-transform:uppercase; letter-spacing:.01em; }
   .ztl-ycontent-single .ztl-yevent-subfrente{ font-size:14px; text-align:center; margin-top:4px; }
+  /* Globo grande con la misma forma "globo + tarjeta": foto a la izquierda y, desde el
+     centro del círculo, el rectángulo con año, subfrente, fecha · frente y descripción. */
+  .ztl-ycontent.ztl-ycontent-single{
+    --D:150px; --b:2px;
+    display:grid; grid-template-columns:calc(var(--D) / 2) minmax(0, 200px);
+    grid-template-rows:repeat(4, auto); align-content:center; column-gap:14px; row-gap:2px;
+    text-align:left; position:relative; box-sizing:border-box; height:var(--D); width:max-content;
+    margin-left:auto; margin-right:auto; padding:0 16px 0 0; overflow:visible;
+    transform-origin:center;
+    background:var(--surface-2); border:var(--b) solid var(--accent); border-left:0;
+    border-radius:0 14px 14px 0; box-shadow:var(--shadow);
+  }
+  .ztl-ycontent-single > .ztl-photo-lg{
+    grid-column:1; grid-row:1 / -1; align-self:center; z-index:2;
+    width:var(--D) !important; height:var(--D) !important; box-sizing:border-box;
+    margin:calc(var(--b) * -1) 0 calc(var(--b) * -1) calc(var(--D) / -2); padding:6px;
+    border:var(--b) solid var(--accent); background:var(--surface-2); box-shadow:none;
+  }
+  .ztl-ycontent-single > :not(.ztl-photo-lg):not(.ztl-card-resize):not(.ztl-card-resize-x):not(.ztl-actions){ grid-column:2; position:relative; z-index:1; min-width:0; }
+  .ztl-ycontent-single .ztl-year-big{ font-size:26px; }
+  .ztl-ycontent-single > .ztl-yevent-subfrente{ text-align:left; margin-top:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .ztl-ycontent-single .ztl-yevent-desc-lg{ max-width:none; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin-top:2px; }
+  .ztl-ycontent-single > .ztl-actions{ position:absolute; right:8px; bottom:4px; z-index:3; }
   .ztl-sub{ font-family:"IBM Plex Sans Condensed"; font-size:9.5px; font-weight:600; color:var(--accent); text-transform:uppercase; letter-spacing:.03em; margin-top:1px; }
   .ztl-draggable.ztl-show-desc .ztl-yevent-desc,
   .ztl-draggable.ztl-show-desc .ztl-yevent-desc-lg{ display:block; -webkit-line-clamp:unset; line-clamp:none; overflow:visible; }
@@ -2115,6 +2155,8 @@ window.addEventListener('unhandledrejection', function(e){
     const years = Object.keys(byYear).sort();
     const positions = await getAllPositions();
 
+    // Un globo por año (foto grande + año) a un lado de la línea y, al lado opuesto, las
+    // tarjetas de los demás hitos de ese año. Los años alternan: globo arriba / globo abajo.
     trackEl.innerHTML = `<div class="ztl-line"></div>` + years.map((y, i) => yearSlotHtml(y, byYear[y], i % 2 === 0, positions)).join('');
     await Promise.all(hitos.map(h => refreshHitoPhoto(h._pkey)));
     computeAndApplyTrackHalfHeight(trackEl);
@@ -2218,7 +2260,11 @@ window.addEventListener('unhandledrejection', function(e){
   }
 
   function yearSlotHtml(year, items, up, positions){
-    if (items.length === 1) return singleYearSlotHtml(year, items[0], up, positions);
+    // Hito principal del año (el primero que tenga foto) en el globo; el resto, en tarjetas.
+    if (items.length >= 1){
+      const main = items.find(h => (PHOTO_COUNTS[h._pkey] || 0) > 0) || items[0];
+      return singleYearSlotHtml(year, main, up, positions, items.filter(h => h !== main));
+    }
     const content = `<div class="ztl-ycontent"><div class="ztl-yevents">${items.map((h,i) => yearEventHtml(h,i,positions)).join('')}</div></div>`;
     return `
     <div class="ztl-slot">
@@ -2243,7 +2289,12 @@ window.addEventListener('unhandledrejection', function(e){
         const x1 = dr.left + dr.width/2 - sr.left, y1 = dr.top + dr.height/2 - sr.top;
         const cx = Math.min(Math.max(x1 + sr.left, cr.left + 12), cr.right - 12) - sr.left;
         const cy = (cr.top + cr.height/2 < dr.top ? cr.bottom : cr.top) - sr.top;
-        svg.innerHTML = `<line class="ztl-stem-line" x1="${x1}" y1="${y1}" x2="${cx}" y2="${cy}"></line>`;
+        // Y lineas delgadas desde el punto hasta la foto de cada tarjeta del lado opuesto
+        const extra = [...slot.querySelectorAll('.ztl-yevent .ztl-photo')].map(photo => {
+          const r = photo.getBoundingClientRect();
+          return `<line x1="${x1}" y1="${y1}" x2="${r.left + r.width/2 - sr.left}" y2="${r.top + r.height/2 - sr.top}"></line>`;
+        }).join('');
+        svg.innerHTML = `<line class="ztl-stem-line" x1="${x1}" y1="${y1}" x2="${cx}" y2="${cy}"></line>` + extra;
         return;
       }
       const circle = slot.querySelector('.ztl-dot-year');
@@ -2564,7 +2615,7 @@ window.addEventListener('unhandledrejection', function(e){
 
   // Año con un unico hito: se muestra como en el mural (foto grande + año grande en texto),
   // en vez del circulo-con-numero reservado para años con varios hitos agrupados.
-  function singleYearSlotHtml(year, h, up, positions){
+  function singleYearSlotHtml(year, h, up, positions, others){
     const pos = (positions && positions[h._pkey]) || { dx:0, dy:0 };
     const sizeStyle = pos.size ? `width:${pos.size}px; height:${pos.size}px;` : '';
     const cardStyle = `--dx:${pos.dx}px; --dy:${pos.dy}px; --scale:${pos.scale||1}; --card-w:${pos.width ? pos.width+'px' : '210px'};`;
@@ -2590,12 +2641,16 @@ window.addEventListener('unhandledrejection', function(e){
         <span class="ztl-card-resize-x edge-r" data-pkey="${escapeAttr(h._pkey)}" data-edge="right" title="Arrastrar para angostar/ensanchar el texto"></span>
         <span class="ztl-card-resize" data-pkey="${escapeAttr(h._pkey)}" title="Arrastrar para agrandar/achicar toda la tarjeta">↘</span>
       </div>`;
+    // Tarjetas de los demás hitos del año, al lado opuesto del globo
+    const cards = (others && others.length)
+      ? `<div class="ztl-ycontent"><div class="ztl-yevents">${others.map((o,i) => yearEventHtml(o,i,positions)).join('')}</div></div>`
+      : '';
     return `
     <div class="ztl-slot">
       <svg class="ztl-fan-svg"></svg>
-      <div class="ztl-half ztl-top">${up ? content + '<div class="ztl-stem"></div>' : ''}</div>
+      <div class="ztl-half ztl-top">${up ? content + '<div class="ztl-stem"></div>' : cards}</div>
       <div class="ztl-dot"></div>
-      <div class="ztl-half ztl-bottom">${!up ? '<div class="ztl-stem"></div>' + content : ''}</div>
+      <div class="ztl-half ztl-bottom">${!up ? '<div class="ztl-stem"></div>' + content : cards}</div>
     </div>`;
   }
 
@@ -3045,7 +3100,7 @@ window.addEventListener('unhandledrejection', function(e){
   // Numero de version de esta pagina. Antes de publicar se compara con la pagina que esta
   // en GitHub: si alla hay una version mas nueva, se pide recargar primero, para que no se
   // publique con codigo viejo guardado en el navegador.
-  const APP_BUILD = '1797069759';
+  const APP_BUILD = '1797154447';
   async function isAppOutdated(){
     if (location.protocol === 'file:') return false;
     try {
