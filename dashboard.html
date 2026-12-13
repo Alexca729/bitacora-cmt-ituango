@@ -118,7 +118,16 @@
   R.forEach(r => { r._k = 'k' + hashStr((r.FECHA || '') + '|' + norm(r.DESCRIPCION).trim() + '|' + norm(r.TIPO_EVENTO).trim()); r._y = r.FECHA.slice(0, 4); });
 
   let PHOTOS = {};
-  try { const m = await (await fetch('fotos_manifest.json?v=' + Date.now())).json(); m.forEach(p => { (PHOTOS[p.eventId] = PHOTOS[p.eventId] || []).push(p.path); }); } catch(_){}
+  // Manifiesto de fotos: primero el local; si el navegador lo bloquea (archivo abierto
+  // con doble clic, file://) se lee el publicado. Las rutas siguen siendo relativas.
+  const LIVE = 'https://alexca729.github.io/bitacora-cmt-ituango/';
+  async function loadManifest(){
+    for (const u of ['fotos_manifest.json', LIVE + 'fotos_manifest.json']) {
+      try { const r = await fetch(u + '?v=' + Date.now()); if (r.ok) return await r.json(); } catch(_){}
+    }
+    return [];
+  }
+  (await loadManifest()).forEach(p => { (PHOTOS[p.eventId] = PHOTOS[p.eventId] || []).push(p.path); });
 
   const cap = s => { s = String(s || '').trim(); return s ? s.charAt(0) + s.slice(1).toLowerCase() : '—'; };
   const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -236,7 +245,7 @@
     el('h-list').innerHTML = hitos.length ? hitos.map(r => {
       const ph = (PHOTOS[r._k] || [])[0];
       const c = COMP_C[r.COMPONENTE] || '#8a9a92';
-      return `<div class="h"><div class="ph" style="${ph ? `background-image:url('${esc(ph)}')` : ''}">${ph ? '' : 'Sin foto'}</div>
+      return `<div class="h"><div class="ph" style="${ph ? `background-image:url('${esc(ph)}'),url('${esc(LIVE + ph)}')` : ''}">${ph ? '' : 'Sin foto'}</div>
         <div><div class="sf">${esc(r.SUBFRENTE || '—')}<span class="tag" style="background:${c}">${esc(cap(r.COMPONENTE))}</span></div>
         <div class="df">${fmt(r.FECHA)} · ${esc(r.FRENTE || '')}</div><div class="ds">${esc(r.DESCRIPCION || '')}</div></div></div>`;
     }).join('') : `<div class="empty">No hay hitos con estos filtros.</div>`;
